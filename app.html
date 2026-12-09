@@ -1038,6 +1038,7 @@ select.tbl-inp{cursor:pointer}
             </div>
             <button class="btn btn-sm" id="ml-fin-btn" onclick="conectarMLFinanceiro()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%">Conectar Mercado Livre</button>
             <button class="btn btn-sm" onclick="testarMLSales()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%;margin-top:8px">Testar puxada (mês)</button>
+            <div id="ml-contas" style="margin-top:12px"></div>
             <div id="ml-fin-status" style="font-size:12px;color:var(--t3);margin-top:8px;text-align:center;line-height:1.5"></div>
             <textarea id="ml-dump" readonly style="display:none;width:100%;height:220px;margin-top:10px;font-size:10.5px;font-family:var(--mono,monospace);background:var(--sur2);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px;box-sizing:border-box"></textarea>
           </div>
@@ -2021,19 +2022,45 @@ async function testarMLSales(){
     if(error){ if(st)st.textContent='Erro: ' + error.message; return; }
     if(data && data.error){ if(st)st.textContent='Erro: ' + data.error + (data.status?' ('+data.status+')':''); return; }
     const money = v => 'R$ ' + Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-    const mm = data.material_match || {};
-    if(st)st.innerHTML = `✓ <b>${data.pedidos}</b> pedidos pagos (de ${data.pedidos_total_periodo})<br>
-      Faturamento: <b>${money(data.faturamento)}</b><br>
-      − Comissão: ${money(data.comissao)}<br>
-      − Frete: ${money(data.frete)}<br>
-      − Material: ${money(data.material)} <span style="color:var(--t3)">(${mm.casou||0} SKUs ok, ${mm.sem_custo||0} sem custo)</span><br>
-      − Reembolso: ${money(data.reembolso)}<br>
-      = <b style="color:var(--gr)">Resultado variável: ${money(data.resultado_variavel)}</b><br>
-      <span style="color:var(--t3)">Copie a caixa abaixo e cole no chat ↓</span>`;
-    const dump = { pedidos: data.pedidos, faturamento: data.faturamento, comissao: data.comissao, frete: data.frete, material: data.material, reembolso: data.reembolso, resultado_variavel: data.resultado_variavel, material_match: data.material_match, amostra_frete: data.amostra_frete };
+    const contas = data.contas || [];
+    let html='';
+    contas.forEach(c=>{
+      const d=c._diag||{};
+      const erro = d.orders_status && d.orders_status!==200;
+      html += `<div style="text-align:left;border-top:1px solid var(--bd);padding:8px 0">
+        <b>${sanitize(c.apelido||('Conta '+c.ml_user_id))}</b> `;
+      if(erro){
+        const motivo = d.orders_status===403 ? 'falta a permissão de Pedidos (Orders_v2) no app do ML — ligue e reconecte esta conta'
+          : d.orders_status===401 ? 'token expirado — reconecte esta conta'
+          : (d.orders_err ? String(d.orders_err).slice(0,120) : 'erro na busca de pedidos');
+        html += `<span style="color:var(--rd)">⚠ ML ${d.orders_status}</span><br><span style="color:var(--rd);font-size:11px">${sanitize(motivo)}</span>`;
+      } else {
+        html += `<span style="color:var(--gr)">✓ ${c.pedidos||0} pedidos</span><br><span style="color:var(--t3);font-size:11px">Fat ${money(c.faturamento)} · Com ${money(c.comissao)} · Frete ${money(c.frete)} · Devol ${money(c.reembolso)}</span>`;
+      }
+      html += `</div>`;
+    });
+    if(!contas.length) html='Nenhuma conta conectada.';
+    if(st)st.innerHTML = html;
     const ta = document.getElementById('ml-dump');
-    if(ta){ ta.style.display='block'; ta.value = JSON.stringify(dump, null, 2); ta.focus(); ta.select(); }
+    if(ta){ ta.style.display='block'; ta.value = JSON.stringify(data, null, 2); }
+    renderMlContas();
   }catch(e){ if(st)st.textContent='Erro: ' + (e && e.message ? e.message : e); }
+}
+
+// Lista as contas ML conectadas na aba Config (retorno rápido, sem puxar pedidos)
+async function renderMlContas(){
+  const el=document.getElementById('ml-contas'); if(!el) return;
+  el.innerHTML='<span style="font-size:12px;color:var(--t3)">Verificando contas conectadas…</span>';
+  try{
+    const { data, error } = await SB.functions.invoke('ml-sales', { body:{ contas_only:true } });
+    const contas = (data&&data.contas)||[];
+    if(error || !data || data.error || !contas.length){
+      el.innerHTML='<div style="font-size:12px;color:var(--t3)">Nenhuma conta do Mercado Livre conectada ainda.</div>';
+      return;
+    }
+    el.innerHTML='<div style="font-size:11px;color:var(--t2);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Contas conectadas</div>'+
+      contas.map(c=>`<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid var(--bd)"><span style="color:var(--gr)">✓</span><b>${sanitize(c.apelido||('Conta '+c.ml_user_id))}</b><span style="color:var(--t3);font-size:11px;margin-left:auto">#${c.ml_user_id}</span></div>`).join('');
+  }catch(e){ el.innerHTML=''; }
 }
 
 // Hero de vendas no Dash inicial, com seletor Hoje · Semana · Mês
@@ -2192,6 +2219,10 @@ function renderFinanceiro(){
     const multi = contas.length>1;
     if(_finConta!=='consolidado' && !contas.some(c=>String(c.ml_user_id)===String(_finConta))) _finConta='consolidado';
 
+    // aviso de erro na tela (ex.: 403 sem permissão de pedidos)
+    const comErro = contas.filter(c=>c._diag && c._diag.orders_status && c._diag.orders_status!==200);
+    const bannerErro = comErro.length ? `<div class="card" style="border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08);margin-bottom:12px"><div style="font-size:12.5px;color:#fca5a5;line-height:1.5"><b>⚠ Não consegui puxar ${comErro.map(c=>sanitize(c.apelido||'conta')).join(' e ')}:</b> ${comErro[0]._diag.orders_status===403?'falta a permissão de <b>Pedidos (Orders_v2)</b> no app do ML — ligue ela e reconecte a conta.':comErro[0]._diag.orders_status===401?'token expirado — reconecte a conta.':'erro '+comErro[0]._diag.orders_status+' na busca de pedidos.'}</div></div>` : '';
+
     const dasDe = c => (c.faturamento||0)*finDasPct(c.ml_user_id)/100;
 
     // dataset selecionado (consolidado = soma das contas)
@@ -2240,6 +2271,7 @@ function renderFinanceiro(){
 
     content.innerHTML=`
       ${seletor}
+      ${bannerErro}
       <div class="sales-hero" style="margin-bottom:16px">
         <div class="sh-top"><div class="sh-ico">${ICO_MONEY}</div><div class="sh-label">Resultado do marketplace${isCons&&multi?' · consolidado':''}</div>${cached?'<span class="sh-refreshing" style="margin:0 0 0 auto">atualizando…</span>':''}</div>
         <div class="sh-val prv" style="color:${rcolor}">${money(result)}</div>
@@ -2368,7 +2400,7 @@ function goTab(tab,chId){
   else if(tab==='insights')renderInsights();
   else if(tab==='custos')renderProdutosList();
   else if(tab==='sim')renderSim();
-  else if(tab==='config')updateConfig();
+  else if(tab==='config'){updateConfig();renderMlContas();}
   document.querySelector('.content').scrollTop=0;
 }
 
