@@ -2101,7 +2101,18 @@ function relChart(por_dia, di, df){
 // ─── FINANCEIRO (DRE do mês · Mercado Livre) ───
 let CUSTOS_FIXOS = [];
 let _finPeriodo = 'mes';
-function finDasPct(){ try{ const v=Number(localStorage.getItem('fin_das_pct')); return isFinite(v)&&v>=0?v:10; }catch(e){ return 10; } }
+let _finConta = 'consolidado';
+function finDasPct(seller){
+  try{
+    if(seller && seller!=='consolidado' && seller!=='unica'){
+      const raw=localStorage.getItem('fin_das_pct_'+seller);
+      if(raw!==null && raw!==''){ const vp=Number(raw); if(isFinite(vp)&&vp>=0) return vp; }
+    }
+    const raw2=localStorage.getItem('fin_das_pct');
+    if(raw2!==null && raw2!==''){ const v=Number(raw2); if(isFinite(v)&&v>=0) return v; }
+    return 10;
+  }catch(e){ return 10; }
+}
 
 function fetchMlSales(di,df,cb){
   const key='mlsalescache_'+di+'_'+df;
@@ -2114,13 +2125,14 @@ function fetchMlSales(di,df,cb){
   }).catch(()=>cb({error:'erro'},false,had));
 }
 
-function editDas(){
-  const atual=finDasPct();
-  const v=prompt('Alíquota do DAS (% sobre o faturamento):', String(atual).replace('.',','));
+function editDas(seller){
+  const perConta = seller && seller!=='consolidado' && seller!=='unica';
+  const atual=finDasPct(perConta?seller:null);
+  const v=prompt('Alíquota do DAS (% sobre o faturamento)'+(perConta?' desta conta':'')+':', String(atual).replace('.',','));
   if(v===null)return;
   const n=Number(String(v).replace(',','.').replace('%','').trim());
   if(!isFinite(n)||n<0){ alert('Valor inválido'); return; }
-  try{ localStorage.setItem('fin_das_pct', String(n)); }catch(e){}
+  try{ localStorage.setItem(perConta?('fin_das_pct_'+seller):'fin_das_pct', String(n)); }catch(e){}
   renderFinanceiro();
 }
 
@@ -2171,28 +2183,67 @@ function renderFinanceiro(){
       content.innerHTML=`<div class="card" style="text-align:center;padding:30px;color:var(--rd);font-size:13px">Não consegui puxar os dados${data&&data.error?` (${data.error})`:''}. Tenta de novo em instantes.</div>`;
       return;
     }
-    const fat=data.faturamento||0, com=data.comissao||0, frete=data.frete||0, mat=data.material||0, reemb=data.reembolso||0;
-    const dasPct=finDasPct();
-    const das=fat*dasPct/100;
-    const mc=fat-com-frete-mat-reemb-das;
-    const fixosTot=CUSTOS_FIXOS.reduce((s,c)=>s+Number(c.valor||0),0);
-    const result=mc-fixosTot;
     const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+    // normaliza: contas[] (novo multi-conta) ou shape antigo (uma conta no top-level)
+    const contas = Array.isArray(data.contas) && data.contas.length
+      ? data.contas
+      : [{ ml_user_id:'unica', apelido:'Mercado Livre', pedidos:data.pedidos||0, faturamento:data.faturamento||0, comissao:data.comissao||0, frete:data.frete||0, reembolso:data.reembolso||0 }];
+    const multi = contas.length>1;
+    if(_finConta!=='consolidado' && !contas.some(c=>String(c.ml_user_id)===String(_finConta))) _finConta='consolidado';
+
+    const dasDe = c => (c.faturamento||0)*finDasPct(c.ml_user_id)/100;
+
+    // dataset selecionado (consolidado = soma das contas)
+    let sel, dasPct, das, isCons;
+    if(_finConta==='consolidado'){
+      isCons=true;
+      sel = data.consolidado || contas.reduce((a,c)=>({pedidos:a.pedidos+c.pedidos,faturamento:a.faturamento+c.faturamento,comissao:a.comissao+c.comissao,frete:a.frete+c.frete,reembolso:a.reembolso+c.reembolso}),{pedidos:0,faturamento:0,comissao:0,frete:0,reembolso:0});
+      das = contas.reduce((s,c)=>s+dasDe(c),0);
+      dasPct=null;
+    } else {
+      isCons=false;
+      sel = contas.find(c=>String(c.ml_user_id)===String(_finConta));
+      dasPct = finDasPct(sel.ml_user_id);
+      das = dasDe(sel);
+    }
+    const fat=sel.faturamento||0, com=sel.comissao||0, frete=sel.frete||0, reemb=sel.reembolso||0;
+    const result = fat-com-frete-reemb-das;
     const pctf=v=>fat>0?(v/fat*100).toFixed(1).replace('.',','):'0';
     const rcolor=result>=0?'var(--gr)':'var(--rd)';
 
-    const segs=[['Resultado',result,'#22c55e'],['Material',mat,'#8257f5'],['Frete',frete,'#f59e0b'],['Imposto',das,'#ef4444'],['Comissão',com,'#3b82f6'],['Reembolso',reemb,'#f472b6'],['Fixos',fixosTot,'#9ca3af']].filter(s=>s[1]>0.005);
+    // seletor de conta (só com 2+ contas)
+    const segBtn=(k,l)=>`<button class="dash-loja${String(_finConta)===String(k)?' active':''}" onclick="_finConta='${k}';renderFinanceiro()">${l}</button>`;
+    const seletor = multi ? `<div class="dash-lojas">${segBtn('consolidado','Consolidado')}${contas.map(c=>segBtn(String(c.ml_user_id), sanitize(c.apelido||('Conta '+c.ml_user_id)))).join('')}</div>` : '';
+
+    const segs=[['Resultado',result>0?result:0,'#22c55e'],['Frete',frete,'#f59e0b'],['Imposto',das,'#ef4444'],['Comissão',com,'#3b82f6'],['Devoluções',reemb,'#f472b6']].filter(s=>s[1]>0.005);
     const segbar=segs.map(([n,v,c])=>`<div style="width:${(v/fat*100).toFixed(2)}%;background:${c}" title="${n}"></div>`).join('');
     const legend=segs.map(([n,v,c])=>`<div class="leg"><div class="leg-top"><span class="leg-dot" style="background:${c}"></span><span style="font-size:12px;font-weight:700">${pctf(v)}%</span></div><div class="leg-l">${n}</div></div>`).join('');
 
-    const fixHtml=CUSTOS_FIXOS.length ? CUSTOS_FIXOS.map(c=>`<div class="fixrow"><div style="font-size:13px">${sanitize(c.nome)}</div><div style="display:flex;align-items:center;gap:8px"><span class="prv" style="font-family:var(--mono);font-size:13px;color:var(--rd)">−${money(c.valor)}</span><button class="fix-del" onclick="delCustoFixo('${c.id}')" title="Remover">✕</button></div></div>`).join('')
-      : '<div style="font-size:12px;color:var(--t3);padding:2px 0 6px">Nenhum custo fixo cadastrado ainda.</div>';
+    // por conta (só no consolidado com 2+ contas)
+    let porContaHtml='';
+    if(isCons && multi){
+      porContaHtml = `<div class="sec-h"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Por conta</div>
+      <div class="card" style="margin-top:0">
+        ${contas.map(c=>{
+          const r=(c.faturamento||0)-(c.comissao||0)-(c.frete||0)-(c.reembolso||0)-dasDe(c);
+          const rc=r>=0?'var(--gr)':'var(--rd)';
+          const p=c.faturamento>0?(r/c.faturamento*100).toFixed(1).replace('.',','):'0';
+          return `<div class="cl" style="cursor:pointer" onclick="_finConta='${c.ml_user_id}';renderFinanceiro()"><div class="cl-label"><b>${sanitize(c.apelido||('Conta '+c.ml_user_id))}</b> <span style="color:var(--t3);font-size:11px">${c.pedidos||0} ped · fat ${money(c.faturamento)}</span></div><div class="cl-val prv" style="color:${rc}">${money(r)} <span style="font-size:11px;color:var(--t3)">${p}%</span></div></div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    const dasLabel = isCons
+      ? `− Imposto <span style="color:var(--t3);font-size:11px">DAS somado por conta</span>`
+      : `− Imposto <span class="das-inp" onclick="editDas('${sel.ml_user_id}')">DAS ${String(dasPct).replace('.',',')}% ✎</span>`;
 
     content.innerHTML=`
+      ${seletor}
       <div class="sales-hero" style="margin-bottom:16px">
-        <div class="sh-top"><div class="sh-ico">${ICO_MONEY}</div><div class="sh-label">Resultado do mês</div>${cached?'<span class="sh-refreshing" style="margin:0 0 0 auto">atualizando…</span>':''}</div>
+        <div class="sh-top"><div class="sh-ico">${ICO_MONEY}</div><div class="sh-label">Resultado do marketplace${isCons&&multi?' · consolidado':''}</div>${cached?'<span class="sh-refreshing" style="margin:0 0 0 auto">atualizando…</span>':''}</div>
         <div class="sh-val prv" style="color:${rcolor}">${money(result)}</div>
-        <div class="sh-meta"><span>margem líquida <b class="prv" style="color:${rcolor}">${pctf(result)}%</b></span><span><b>${data.pedidos||0}</b> pedidos</span></div>
+        <div class="sh-meta"><span>margem <b class="prv" style="color:${rcolor}">${pctf(result)}%</b></span><span><b>${sel.pedidos||0}</b> pedidos</span></div>
       </div>
 
       <div class="sec-h"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Pra onde vai cada real vendido</div>
@@ -2206,22 +2257,15 @@ function renderFinanceiro(){
         <div class="cl"><div class="cl-label">Faturamento</div><div class="cl-val prv" style="color:var(--gr)">${money(fat)}</div></div>
         <div class="cl"><div class="cl-label">− Comissão ML</div><div class="cl-val prv" style="color:var(--rd)">−${money(com)}</div></div>
         <div class="cl"><div class="cl-label">− Frete</div><div class="cl-val prv" style="color:var(--rd)">−${money(frete)}</div></div>
-        <div class="cl"><div class="cl-label">− Material</div><div class="cl-val prv" style="color:var(--rd)">−${money(mat)}</div></div>
-        <div class="cl"><div class="cl-label">− Reembolso</div><div class="cl-val prv" style="color:${reemb>0?'var(--rd)':'var(--t3)'}">−${money(reemb)}</div></div>
-        <div class="cl"><div class="cl-label">− Imposto <span class="das-inp" onclick="editDas()">DAS ${String(dasPct).replace('.',',')}% ✎</span></div><div class="cl-val prv" style="color:var(--rd)">−${money(das)}</div></div>
-        <div class="cl cl-sub"><div class="cl-label">= Margem de contribuição</div><div class="cl-val prv" style="color:var(--gr)">${money(mc)} <span style="font-size:11px;color:var(--t3)">(${pctf(mc)}%)</span></div></div>
-        <div class="cl"><div class="cl-label">− Custos fixos</div><div class="cl-val prv" style="color:${fixosTot>0?'var(--rd)':'var(--t3)'}">−${money(fixosTot)}</div></div>
-        <div class="cl cl-sub"><div class="cl-label">= Resultado do mês</div><div class="cl-val prv" style="color:${rcolor}">${money(result)}</div></div>
+        <div class="cl"><div class="cl-label">− Devoluções <span style="color:var(--t3);font-size:11px">reembolsado</span></div><div class="cl-val prv" style="color:${reemb>0?'var(--rd)':'var(--t3)'}">−${money(reemb)}</div></div>
+        <div class="cl"><div class="cl-label">${dasLabel}</div><div class="cl-val prv" style="color:var(--rd)">−${money(das)}</div></div>
+        <div class="cl cl-sub"><div class="cl-label">= Resultado do marketplace</div><div class="cl-val prv" style="color:${rcolor}">${money(result)} <span style="font-size:11px;color:var(--t3)">(${pctf(result)}%)</span></div></div>
       </div>
 
-      <div class="sec-h"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Custos fixos do mês</div>
-      <div class="card" style="margin-top:0">
-        ${fixHtml}
-        <button class="addfix" onclick="addCustoFixo()">+ Adicionar custo fixo</button>
-      </div>
+      ${porContaHtml}
 
       <div class="card" style="background:rgba(130,87,245,.05);border-color:rgba(130,87,245,.25);margin-top:14px">
-        <div style="font-size:12.5px;color:var(--t2);line-height:1.5"><b style="color:#a78bfa">Em breve:</b> Ads e parcelamento (do billing do ML) entram automático; depois Shopee e site somam aqui pro resultado do negócio inteiro.</div>
+        <div style="font-size:12.5px;color:var(--t2);line-height:1.5"><b style="color:#a78bfa">Em breve:</b> parcelamento, antecipação e Ads (billing do ML) automáticos · devoluções por motivo (defeito, transporte…) com o que foi ressarcido · depois custo de produto e custos fixos pro lucro final.</div>
       </div>`;
   });
 }
