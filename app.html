@@ -571,6 +571,54 @@ select.tbl-inp{cursor:pointer}
 /* ── PLAN BADGE ── */
 .plan-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--pu-grad);color:#fff;text-transform:uppercase;letter-spacing:.4px}
 .plan-badge.free{background:var(--sur3);color:var(--t3)}
+
+/* ── CANAIS HUB ── */
+.chub-strip{display:flex;background:var(--sur);border:1px solid var(--bd);border-radius:var(--rs2);overflow:hidden;margin-bottom:22px}
+.chub-strip>div{flex:1;padding:16px 18px;border-left:1px solid var(--bd)}
+.chub-strip>div:first-child{border-left:0}
+.chub-strip .v{font-family:var(--mono);font-size:22px;font-weight:700;letter-spacing:-.6px}
+.chub-strip .l{font-size:11.5px;color:var(--t2);margin-top:4px}
+.chub-sec{font-size:12px;font-weight:700;color:var(--t2);letter-spacing:.3px;margin:4px 2px 12px;display:flex;align-items:center;gap:8px}
+.chub-sec .ln{flex:1;height:1px;background:var(--bd);margin-left:4px}
+.chub-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:8px}
+.chub-tile{background:var(--sur);border:1px solid var(--bd);border-radius:15px;padding:18px;cursor:pointer;transition:border-color .15s var(--ease),transform .1s var(--ease)}
+.chub-tile:hover{border-color:var(--bd2)}
+.chub-tile:active{transform:scale(.99)}
+.chub-trow{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.chub-logo{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.chub-logo svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chub-cn{font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chub-cm{font-size:11.5px;color:var(--t2);margin-top:2px}
+.chub-arrow{margin-left:auto;color:var(--t3);flex-shrink:0;display:flex}
+.chub-marg{font-family:var(--mono);font-size:24px;font-weight:700;letter-spacing:-.8px;margin-bottom:12px}
+.chub-marg small{font-family:var(--font);font-size:11px;font-weight:600;color:var(--t3);margin-left:6px;letter-spacing:0}
+.chub-anc{display:none;font-size:10px;color:var(--t3)}
+.chub-hb{height:6px;border-radius:4px;background:var(--sur3);overflow:hidden;display:flex;gap:2px}
+.chub-hb>div{height:100%}
+.chub-hbl{display:flex;gap:14px;margin-top:8px}
+.chub-hbl span{font-size:10.5px;color:var(--t3);display:flex;align-items:center;gap:5px;font-family:var(--mono);font-weight:600}
+.chub-hbl .d{width:6px;height:6px;border-radius:50%}
+.chub-new{border:1px dashed var(--bd2);background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--pu);font-size:13.5px;font-weight:600;min-height:160px}
+.chub-new svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+@media(max-width:860px){
+  .chub-grid{gap:9px}
+  .chub-strip{flex-wrap:wrap}
+  .chub-strip>div{flex:1 1 33%;padding:13px 8px;text-align:center}
+  .chub-tile{padding:12px 10px;text-align:center}
+  .chub-trow{flex-direction:column;gap:8px;margin-bottom:0}
+  .chub-logo{width:34px;height:34px}
+  .chub-logo svg{width:17px;height:17px}
+  .chub-cn{font-size:11px}
+  .chub-cm{display:none}
+  .chub-arrow{display:none}
+  .chub-marg{font-size:17px;margin:9px 0 1px}
+  .chub-marg small{display:none}
+  .chub-anc{display:block}
+  .chub-hbl{display:none}
+  .chub-hb{margin-top:9px}
+  .chub-new{min-height:0}
+  .chub-new svg{width:19px;height:19px}
+}
 </style>
 </head>
 <body>
@@ -686,6 +734,10 @@ select.tbl-inp{cursor:pointer}
         Simuladora
       </button>
       <div class="sidebar-section">Canais</div>
+      <button class="ni" data-tab="canais" onclick="goTab('canais')">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Todos os canais
+      </button>
       <div id="sidebar-channels"></div>
       <button class="ni" onclick="openAddChannel()" style="color:var(--pu);margin-top:4px">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -721,6 +773,15 @@ select.tbl-inp{cursor:pointer}
           <div class="card" style="margin-top:0"><div id="dash-aten"></div></div>
           <div class="sec-h" style="color:#f59e0b"><svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>Melhores margens</div>
           <div class="card" style="margin-top:0"><div id="dash-top"></div></div>
+        </div>
+
+        <!-- CANAIS (hub de todos os canais) -->
+        <div id="p-canais" style="display:none">
+          <div class="ph">
+            <div class="ph-left"><div class="ph-title">Canais</div><div class="ph-sub" id="canais-sub">Carregando...</div></div>
+            <div class="ph-actions"><button class="btn btn-p" onclick="openAddChannel()">+ Novo canal</button></div>
+          </div>
+          <div id="canais-hub"></div>
         </div>
 
         <!-- CANAL (página dinâmica) -->
@@ -1089,7 +1150,7 @@ select.tbl-inp{cursor:pointer}
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
       Painel
     </button>
-    <button class="nb" onclick="openChannelDrawer()">
+    <button class="nb" data-tab="canais" onclick="goTab('canais')">
       <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
       Canais
     </button>
@@ -2381,7 +2442,7 @@ function goTab(tab,chId){
   document.querySelectorAll('[data-tab]').forEach(el=>{
     el.classList.toggle('active',el.dataset.tab===tab);
   });
-  const pages=['dash','relatorio','financeiro','channel','tags','insights','custos','sim','config','setup'];
+  const pages=['dash','canais','relatorio','financeiro','channel','tags','insights','custos','sim','config','setup'];
   pages.forEach(p=>{
     const el=document.getElementById('p-'+p);
     if(el)el.style.display='none';
@@ -2394,6 +2455,7 @@ function goTab(tab,chId){
     show.classList.add('page-anim');
   }
   if(tab==='dash')renderDash();
+  else if(tab==='canais')renderCanaisHub();
   else if(tab==='relatorio')renderRelatorio();
   else if(tab==='financeiro')renderFinanceiro();
   else if(tab==='channel'){_activeCh=chId||_activeCh;renderChannel();}
@@ -2529,6 +2591,76 @@ function dismissOnboarding(){
   localStorage.setItem(ONB_DISMISS_KEY,'1');
   const el=document.getElementById('onb-container');
   if(el)el.innerHTML='';
+}
+
+// ══════════════════════════════════════════════
+// RENDER CANAIS (hub)
+// ══════════════════════════════════════════════
+function renderCanaisHub(){
+  const el=document.getElementById('canais-hub');
+  const sub=document.getElementById('canais-sub');
+  if(!el)return;
+
+  if(!CHANNELS.length){
+    if(sub)sub.textContent='Nenhum canal conectado';
+    el.innerHTML=`<div class="empty" style="padding:48px 20px">
+      <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      Nenhum canal ainda<br><span style="font-size:11px;opacity:.75">Conecte Mercado Livre, Shopee e outros para ver tudo aqui</span>
+      <div style="margin-top:16px"><button class="btn btn-p" onclick="openAddChannel()">+ Conectar canal</button></div>
+    </div>`;
+    return;
+  }
+
+  // Estatísticas por canal (só anúncios ativos)
+  const stats=CHANNELS.map(ch=>{
+    const act=LISTINGS.filter(l=>l.channel_id===ch.id&&l.status!=='inativo').map(l=>calcListing(l,ch.type||'ml'));
+    const n=act.length;
+    const avg=n?act.reduce((s,a)=>s+a.margem,0)/n:0;
+    return{
+      ch,n,avg,
+      ok:act.filter(a=>a.margem>15).length,
+      at:act.filter(a=>a.margem>0&&a.margem<=15).length,
+      pr:act.filter(a=>a.margem<=0).length,
+    };
+  });
+
+  const totAn=stats.reduce((s,x)=>s+x.n,0);
+  const totAt=stats.reduce((s,x)=>s+x.at+x.pr,0);
+  // margem média geral ponderada por anúncio
+  let sumM=0,cntM=0;
+  stats.forEach(x=>{sumM+=x.avg*x.n;cntM+=x.n;});
+  const avgGeral=cntM?sumM/cntM:0;
+  const mCol=v=>v>15?'var(--gr)':v>0?'var(--am)':'var(--rd)';
+  const fmt1=v=>v.toFixed(1).replace('.',',');
+
+  if(sub)sub.textContent=`${CHANNELS.length} canal${CHANNELS.length!==1?'is':''} · ${totAn} anúncio${totAn!==1?'s':''} ativo${totAn!==1?'s':''}`;
+
+  const tile=(x)=>{
+    const ch=x.ch, color=chColor(ch.type), icon=chIcoPath(ch.type);
+    const pct=n=>x.n?(n/x.n*100):0;
+    return `<div class="chub-tile" onclick="goChannel('${ch.id}')">
+      <div class="chub-trow">
+        <div class="chub-logo" style="background:${color}"><svg viewBox="0 0 24 24">${icon}</svg></div>
+        <div style="flex:1;min-width:0"><div class="chub-cn">${sanitize(ch.name)}</div><div class="chub-cm">${x.n} anúncio${x.n!==1?'s':''}</div></div>
+        <div class="chub-arrow"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="chub-marg" style="color:${mCol(x.avg)}">${fmt1(x.avg)}%<small>margem</small></div>
+      <div class="chub-anc">${x.n} anúncio${x.n!==1?'s':''}</div>
+      <div class="chub-hb"><div style="width:${pct(x.ok)}%;background:var(--gr)"></div><div style="width:${pct(x.at)}%;background:var(--am)"></div><div style="width:${pct(x.pr)}%;background:var(--rd)"></div></div>
+      <div class="chub-hbl"><span><span class="d" style="background:var(--gr)"></span>${x.ok}</span><span><span class="d" style="background:var(--am)"></span>${x.at}</span><span><span class="d" style="background:var(--rd)"></span>${x.pr}</span></div>
+    </div>`;
+  };
+  const newTile=`<div class="chub-tile chub-new" onclick="openAddChannel()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Novo canal</div>`;
+
+  el.innerHTML=`
+    <div class="chub-strip">
+      <div><div class="v">${totAn}</div><div class="l">anúncios ativos</div></div>
+      <div><div class="v" style="color:${mCol(avgGeral)}">${fmt1(avgGeral)}%</div><div class="l">margem média geral</div></div>
+      <div><div class="v">${CHANNELS.length}</div><div class="l">canais</div></div>
+      <div><div class="v" style="color:${totAt?'var(--am)':'var(--t3)'}">${totAt}</div><div class="l">em atenção</div></div>
+    </div>
+    <div class="chub-sec">Seus canais<span class="ln"></span></div>
+    <div class="chub-grid">${stats.map(tile).join('')}${newTile}</div>`;
 }
 
 // ══════════════════════════════════════════════
