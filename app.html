@@ -619,6 +619,23 @@ select.tbl-inp{cursor:pointer}
   .chub-new{min-height:0}
   .chub-new svg{width:19px;height:19px}
 }
+
+/* ── PAINEL: KPIs + gráfico ── */
+.dash-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.dk{background:var(--sur);border:1px solid var(--bd);border-radius:14px;padding:15px 16px}
+.dk-l{font-size:11.5px;color:var(--t2);font-weight:600;display:flex;align-items:center;gap:7px}
+.dk-l svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.dk-v{font-family:var(--mono);font-size:22px;font-weight:700;letter-spacing:-.7px;margin-top:8px}
+.dk-d{font-size:11px;font-weight:600;margin-top:4px;color:var(--t3)}
+.sh-chart{width:100%;height:68px;display:block;margin-top:12px}
+@media(max-width:700px){
+  .dash-kpis{gap:8px}
+  .dk{padding:11px 10px}
+  .dk-v{font-size:16px;margin-top:6px}
+  .dk-l{font-size:10px;gap:5px}
+  .dk-l svg{display:none}
+  .dk-d{font-size:9.5px}
+}
 </style>
 </head>
 <body>
@@ -765,6 +782,11 @@ select.tbl-inp{cursor:pointer}
           </div>
           <div id="onb-container"></div>
           <div class="dash-lojas" id="dash-lojas"></div>
+          <div class="dash-kpis" id="dash-kpis">
+            <div class="dk"><div class="dk-l"><svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Faturamento</div><div class="dk-v prv" id="kpi-fat">—</div><div class="dk-d" id="kpi-fat-d"></div></div>
+            <div class="dk"><div class="dk-l"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>Margem média</div><div class="dk-v prv" id="kpi-marg">—</div><div class="dk-d" id="kpi-marg-d"></div></div>
+            <div class="dk"><div class="dk-l"><svg viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>Pedidos</div><div class="dk-v prv" id="kpi-ped">—</div><div class="dk-d" id="kpi-ped-d"></div></div>
+          </div>
           <div id="dash-sales-hero"></div>
           <div class="sec-h"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Saúde das margens</div>
           <div id="dash-health"></div>
@@ -2139,16 +2161,23 @@ function renderSalesHero(){
   </div>`;
   const head = `<div class="sh-top"><div class="sh-ico">${ICO_MONEY}</div><div class="sh-label">Vendas</div>${toggle}</div>`;
   el.innerHTML = `<div class="sales-hero">${head}<div class="sh-skel"></div></div>`;
+  const setKpi=(id,val)=>{const e=document.getElementById(id);if(e)e.textContent=val;};
   fetchBling(di, df, (data, cached)=>{
-    if(!data || data.error){ el.innerHTML=''; if(canalEl)canalEl.innerHTML=''; return; } // sem Bling: não mostra
+    if(!data || data.error){ el.innerHTML=''; if(canalEl)canalEl.innerHTML=''; setKpi('kpi-fat','—'); setKpi('kpi-ped','—'); setKpi('kpi-ped-d',''); return; } // sem Bling: não mostra
     const fat = data.faturamento||0;
     const ab=(data.em_aberto&&data.em_aberto.total)||0, abn=(data.em_aberto&&data.em_aberto.pedidos)||0;
+    const chart = _heroPeriodo==='hoje' ? '' : relAreaChart(data.por_dia, di, df);
     el.innerHTML = `<div class="sales-hero">${head}
       <div class="sh-val prv">${relFmt(fat)}</div>
       <div class="sh-meta"><span><b>${data.pedidos||0}</b> pedidos</span><span>ticket <b class="prv">${relFmt(data.ticket_medio)}</b></span></div>
+      ${chart}
       ${ab>0 ? `<div class="sh-aberto prv">+ ${relFmt(ab)} a faturar · ${abn} pedido${abn!==1?'s':''} em aberto</div>` : ''}
       ${cached ? '<div class="sh-refreshing">atualizando…</div>' : ''}
     </div>`;
+    // KPIs do topo
+    setKpi('kpi-fat', relFmtK(fat));
+    setKpi('kpi-ped', String(data.pedidos||0));
+    setKpi('kpi-ped-d', 'ticket '+relFmt(data.ticket_medio));
     // Vendas por canal (dados reais do Bling, mesmo período)
     if(canalEl){
       const canais = Object.entries(data.por_loja||{}).map(([id,v])=>({
@@ -2173,6 +2202,28 @@ function renderSalesHero(){
       </div>` : '';
     }
   });
+}
+
+// Gráfico de tendência (área) para o hero do Painel
+function relAreaChart(por_dia, di, df){
+  const start=new Date(di+'T12:00'), end=new Date(df+'T12:00');
+  const vals=[]; let max=0;
+  for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const v=(por_dia&&por_dia[k])||0; vals.push(v); if(v>max)max=v;
+  }
+  if(vals.length<2||max===0) return '';
+  const W=320,H=68,n=vals.length;
+  const pts=vals.map((v,i)=>[(i/(n-1))*W, H-6-(v/max)*(H-12)]);
+  const line=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const area=`${line} L${W},${H} L0,${H} Z`;
+  const last=pts[pts.length-1];
+  return `<svg class="sh-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs><linearGradient id="shg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9168ff" stop-opacity=".30"/><stop offset="1" stop-color="#9168ff" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#shg)"/>
+    <path d="${line}" fill="none" stroke="#9168ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="#9168ff"/>
+  </svg>`;
 }
 
 // Monta o gráfico de barras por dia
@@ -2725,6 +2776,11 @@ function renderDash(){
       <div class="leg"><div class="leg-top"><span class="leg-dot" style="background:var(--rd)"></span><span class="leg-n" style="color:${prej.length?'var(--rd)':'var(--gr)'}">${prej.length}</span></div><div class="leg-l">Prejuízo ≤0%</div></div>
     </div>
   </div>`;
+
+  const kpiMarg=document.getElementById('kpi-marg');
+  if(kpiMarg){ kpiMarg.textContent=avgMarg.toFixed(1).replace('.',',')+'%'; kpiMarg.style.color=avgColor; }
+  const kpiMargD=document.getElementById('kpi-marg-d');
+  if(kpiMargD)kpiMargD.textContent=`${scope.length} anúncio${scope.length!==1?'s':''}`;
 
   const sub=document.getElementById('dash-sub');
   if(sub)sub.textContent=`${scope.length} anúncio${scope.length!==1?'s':''} ativos${inactiveTotal&&!_dashLoja?` · ${inactiveTotal} inativo${inactiveTotal!==1?'s':''}`:''} · ${CHANNELS.length} canal${CHANNELS.length!==1?'is':''}`;
