@@ -627,7 +627,43 @@ select.tbl-inp{cursor:pointer}
 .dk-l svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
 .dk-v{font-family:var(--mono);font-size:22px;font-weight:700;letter-spacing:-.7px;margin-top:8px}
 .dk-d{font-size:11px;font-weight:600;margin-top:4px;color:var(--t3)}
-.sh-chart{width:100%;height:68px;display:block;margin-top:12px}
+.sh-cw{position:relative;margin-top:12px}
+.sh-chart{width:100%;height:68px;display:block}
+.sh-hz{cursor:crosshair}
+.sh-tip{position:absolute;top:-4px;transform:translate(-50%,-100%);background:var(--sur2);border:1px solid var(--bd2);border-radius:8px;padding:6px 10px;font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none;z-index:5;color:var(--t);box-shadow:0 6px 18px -8px rgba(0,0,0,.6)}
+.sh-tip b{font-family:var(--mono);color:var(--gr)}
+.sh-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:#9168ff;box-shadow:0 0 0 2px var(--bg);transform:translate(-50%,-50%);pointer-events:none;z-index:4}
+/* ── CANAL: grupos colapsáveis ── */
+.ch-grp-h{cursor:pointer;user-select:none}
+.ch-grp-h td{padding:13px 14px!important;background:var(--sur2)}
+.ch-grp-h:hover td{background:var(--sur3)}
+.ch-grp-dot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:middle;margin-right:10px;flex-shrink:0}
+.ch-grp-lbl{font-size:13.5px;font-weight:700;vertical-align:middle}
+.ch-grp-cnt{font-size:11px;font-family:var(--mono);font-weight:700;padding:3px 9px;border-radius:7px;background:var(--sur3);color:var(--t2);margin-left:9px;vertical-align:middle}
+.ch-grp-chev{float:right;color:var(--t3);transition:transform .18s var(--ease)}
+.ch-grp-chev svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:middle}
+.ch-grp-chev.open{transform:rotate(90deg)}
+.ch-mgrp{display:flex;align-items:center;gap:0;padding:13px 14px;background:var(--sur2);border:1px solid var(--bd);border-radius:12px;margin:12px 0 8px;cursor:pointer}
+.ch-mgrp .ch-grp-chev{margin-left:auto;float:none}
+/* ── FINANCEIRO: drill-down por venda ── */
+.cl-click{cursor:pointer;border-radius:8px;margin:0 -8px;padding-left:8px;padding-right:8px;transition:background .12s var(--ease)}
+.cl-click:hover{background:var(--sur2)}
+.cl-chev{color:var(--t3);font-weight:700;margin-left:4px}
+.fd-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);z-index:1000;display:flex;align-items:flex-end;justify-content:center}
+.fd-panel{background:var(--sur);border:1px solid var(--bd);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 -10px 50px -10px rgba(0,0,0,.6);animation:fdUp .2s var(--ease)}
+@keyframes fdUp{from{transform:translateY(16px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.fd-head{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 18px 14px;border-bottom:1px solid var(--bd);flex-shrink:0}
+.fd-title{font-size:16px;font-weight:800;letter-spacing:-.3px}
+.fd-sub{font-size:12px;color:var(--t2);margin-top:3px}
+.fd-x{width:30px;height:30px;border-radius:9px;border:1px solid var(--bd);background:var(--sur2);color:var(--t2);font-size:13px;cursor:pointer;flex-shrink:0}
+.fd-list{overflow:auto;padding:2px 18px 18px}
+.fd-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd)}
+.fd-row:last-child{border-bottom:0}
+.fd-info{flex:1;min-width:0}
+.fd-t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-m{font-size:10.5px;color:var(--t3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-v{font-family:var(--mono);font-size:13px;font-weight:700;flex-shrink:0}
+@media(min-width:620px){.fd-overlay{align-items:center}.fd-panel{border-radius:18px}}
 @media(max-width:700px){
   .dash-kpis{gap:8px}
   .dk{padding:11px 10px}
@@ -832,6 +868,7 @@ select.tbl-inp{cursor:pointer}
                 ↑ Importar planilha
                 <input type="file" accept=".xlsx,.xls" style="display:none" onchange="importSheinXlsx(event)">
               </label>
+              <button class="btn btn-sm" id="ch-expand-all" onclick="toggleAllChGrp()" style="display:none"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg><span>Expandir tudo</span></button>
               <button class="btn btn-p btn-sm" onclick="openListing()">+ Anúncio</button>
             </div>
           </div>
@@ -2207,10 +2244,12 @@ function renderSalesHero(){
 // Gráfico de tendência (área) para o hero do Painel
 function relAreaChart(por_dia, di, df){
   const start=new Date(di+'T12:00'), end=new Date(df+'T12:00');
-  const vals=[]; let max=0;
+  const vals=[], labels=[]; let max=0;
   for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
     const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    const v=(por_dia&&por_dia[k])||0; vals.push(v); if(v>max)max=v;
+    const v=(por_dia&&por_dia[k])||0; vals.push(v);
+    labels.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`);
+    if(v>max)max=v;
   }
   if(vals.length<2||max===0) return '';
   const W=320,H=68,n=vals.length;
@@ -2218,13 +2257,37 @@ function relAreaChart(por_dia, di, df){
   const line=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
   const area=`${line} L${W},${H} L0,${H} Z`;
   const last=pts[pts.length-1];
-  return `<svg class="sh-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <defs><linearGradient id="shg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9168ff" stop-opacity=".30"/><stop offset="1" stop-color="#9168ff" stop-opacity="0"/></linearGradient></defs>
-    <path d="${area}" fill="url(#shg)"/>
-    <path d="${line}" fill="none" stroke="#9168ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="#9168ff"/>
-  </svg>`;
+  const days=vals.map((v,i)=>({d:labels[i],v,y:+pts[i][1].toFixed(1)}));
+  const bw=W/(n-1);
+  const rects=pts.map((p,i)=>{
+    let x=p[0]-bw/2, w=bw; if(x<0){w+=x;x=0;} if(x+w>W)w=W-x;
+    return `<rect class="sh-hz" x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="transparent" data-i="${i}" onmouseenter="shTip(event)" onmousemove="shTip(event)"></rect>`;
+  }).join('');
+  return `<div class="sh-cw" data-days='${JSON.stringify(days).replace(/'/g,"&#39;")}' onmouseleave="shTipHide(this)">
+    <svg class="sh-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <defs><linearGradient id="shg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9168ff" stop-opacity=".30"/><stop offset="1" stop-color="#9168ff" stop-opacity="0"/></linearGradient></defs>
+      <path d="${area}" fill="url(#shg)"/>
+      <path d="${line}" fill="none" stroke="#9168ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="#9168ff"/>
+      ${rects}
+    </svg>
+    <div class="sh-dot" style="display:none"></div>
+    <div class="sh-tip" style="display:none"></div>
+  </div>`;
 }
+
+// Tooltip do gráfico de tendência (venda do dia ao passar o mouse)
+function shTip(ev){
+  const rect=ev.currentTarget, wrap=rect.closest('.sh-cw'); if(!wrap)return;
+  const i=+rect.dataset.i; let days; try{days=JSON.parse(wrap.dataset.days);}catch(e){return;}
+  const n=days.length; if(!n)return;
+  const box=wrap.getBoundingClientRect();
+  const x=(i/(n-1))*box.width, y=(days[i].y/68)*box.height;
+  const tip=wrap.querySelector('.sh-tip'), dot=wrap.querySelector('.sh-dot');
+  if(tip){ tip.innerHTML=`${days[i].d} · <b>${relFmt(days[i].v)}</b>`; tip.style.display='block'; tip.style.left=Math.max(34,Math.min(box.width-34,x))+'px'; tip.style.top=(y-4)+'px'; }
+  if(dot){ dot.style.display='block'; dot.style.left=x+'px'; dot.style.top=y+'px'; }
+}
+function shTipHide(wrap){ const t=wrap.querySelector('.sh-tip'), d=wrap.querySelector('.sh-dot'); if(t)t.style.display='none'; if(d)d.style.display='none'; }
 
 // Monta o gráfico de barras por dia
 function relChart(por_dia, di, df){
@@ -2352,6 +2415,8 @@ function renderFinanceiro(){
       das = dasDe(sel);
     }
     const fat=sel.faturamento||0, com=sel.comissao||0, frete=sel.frete||0, reemb=sel.reembolso||0;
+    // detalhe por pedido (drill-down ao clicar nas linhas)
+    window._finPedidos = isCons ? contas.flatMap(c=>c.pedidos_lista||[]) : (sel.pedidos_lista||[]);
     const result = fat-com-frete-reemb-das;
     const pctf=v=>fat>0?(v/fat*100).toFixed(1).replace('.',','):'0';
     const rcolor=result>=0?'var(--gr)':'var(--rd)';
@@ -2399,10 +2464,10 @@ function renderFinanceiro(){
 
       <div class="sec-h">${ICO_MONEY}De onde veio o resultado</div>
       <div class="card" style="margin-top:0">
-        <div class="cl"><div class="cl-label">Faturamento</div><div class="cl-val prv" style="color:var(--gr)">${money(fat)}</div></div>
-        <div class="cl"><div class="cl-label">− Comissão ML</div><div class="cl-val prv" style="color:var(--rd)">−${money(com)}</div></div>
-        <div class="cl"><div class="cl-label">− Frete</div><div class="cl-val prv" style="color:var(--rd)">−${money(frete)}</div></div>
-        <div class="cl"><div class="cl-label">− Devoluções <span style="color:var(--t3);font-size:11px">reembolsado</span></div><div class="cl-val prv" style="color:${reemb>0?'var(--rd)':'var(--t3)'}">−${money(reemb)}</div></div>
+        <div class="cl cl-click" onclick="finDetalhe('total','Faturamento por venda')"><div class="cl-label">Faturamento <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--gr)">${money(fat)}</div></div>
+        <div class="cl cl-click" onclick="finDetalhe('comissao','Comissão por venda')"><div class="cl-label">− Comissão ML <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--rd)">−${money(com)}</div></div>
+        <div class="cl cl-click" onclick="finDetalhe('frete','Frete por venda')"><div class="cl-label">− Frete <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--rd)">−${money(frete)}</div></div>
+        <div class="cl${reemb>0?' cl-click':''}"${reemb>0?` onclick="finDetalhe('reembolso','Devoluções por venda')"`:''}><div class="cl-label">− Devoluções <span style="color:var(--t3);font-size:11px">reembolsado</span>${reemb>0?' <span class="cl-chev">›</span>':''}</div><div class="cl-val prv" style="color:${reemb>0?'var(--rd)':'var(--t3)'}">−${money(reemb)}</div></div>
         <div class="cl"><div class="cl-label">${dasLabel}</div><div class="cl-val prv" style="color:var(--rd)">−${money(das)}</div></div>
         <div class="cl cl-sub"><div class="cl-label">= Resultado do marketplace</div><div class="cl-val prv" style="color:${rcolor}">${money(result)} <span style="font-size:11px;color:var(--t3)">(${pctf(result)}%)</span></div></div>
       </div>
@@ -2413,6 +2478,25 @@ function renderFinanceiro(){
         <div style="font-size:12.5px;color:var(--t2);line-height:1.5"><b style="color:#a78bfa">Em breve:</b> parcelamento, antecipação e Ads (billing do ML) automáticos · devoluções por motivo (defeito, transporte…) com o que foi ressarcido · depois custo de produto e custos fixos pro lucro final.</div>
       </div>`;
   });
+}
+
+// Drill-down: lista as vendas de um campo (comissão, frete, etc.), ordenado por valor
+function finDetalhe(campo, label){
+  const list=(window._finPedidos||[]).filter(p=>Math.abs(Number(p[campo]||0))>0.005)
+    .sort((a,b)=>Number(b[campo]||0)-Number(a[campo]||0));
+  const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const neg = campo!=='total';
+  const tot=list.reduce((s,p)=>s+Number(p[campo]||0),0);
+  const rows=list.map(p=>{
+    let d=''; try{ if(p.data) d=new Date(p.data).toLocaleDateString('pt-BR'); }catch(e){}
+    const meta=[sanitize(p.conta||''), d, (p.n_itens>1?p.n_itens+' itens':''), 'total '+money(p.total)].filter(Boolean).join(' · ');
+    return `<div class="fd-row"><div class="fd-info"><div class="fd-t">${sanitize(p.titulo||'—')}</div><div class="fd-m">${meta}</div></div><div class="fd-v" style="color:${neg?'var(--rd)':'var(--gr)'}">${neg?'−':''}${money(p[campo])}</div></div>`;
+  }).join('') || '<div style="padding:28px;text-align:center;color:var(--t3);font-size:13px">Sem valores no período.</div>';
+  const ov=document.createElement('div');
+  ov.className='fd-overlay';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML=`<div class="fd-panel"><div class="fd-head"><div><div class="fd-title">${label}</div><div class="fd-sub">${list.length} venda${list.length!==1?'s':''} · total <b class="prv" style="color:${neg?'var(--rd)':'var(--gr)'}">${neg?'−':''}${money(tot)}</b></div></div><button class="fd-x" onclick="this.closest('.fd-overlay').remove()">✕</button></div><div class="fd-list prv">${rows}</div></div>`;
+  document.body.appendChild(ov);
 }
 
 async function renderRelatorio(){
@@ -2813,6 +2897,7 @@ function renderDash(){
 // ══════════════════════════════════════════════
 // RENDER CHANNEL
 // ══════════════════════════════════════════════
+let _chGrpOpen=null;
 async function renderChannel(){
   const ch=CHANNELS.find(c=>c.id===_activeCh);
   if(!ch)return;
@@ -2926,6 +3011,71 @@ async function renderChannel(){
   const tbody=document.getElementById('ch-tbody');
   const showTipo=ch.type==='ml';                        // Clássico/Premium é só ML
   const showFrete=ch.type==='ml'||ch.type==='shein';    // ML e Shein têm frete relevante
+  const ncols = 7 + (showTipo?1:0) + (showFrete?1:0);
+
+  // Linha da tabela de um anúncio (reutilizada no modo plano e agrupado)
+  const chRowHtml=(l,extraCls,hidden)=>{
+    const tags=mkTags(l);
+    const tipoBadge=ch.type==='ml'?`<span class="badge b-t" style="font-size:10px">${l.tipo==='premium'?'Premium':'Clássico'}</span>`:'';
+    const rowClick=l._locked?`openUpgradeModal('Anúncio bloqueado','Esse anúncio está fora do limite de ${PLAN_LIMITS.anunciosPorCanal} do plano Free. Faça upgrade para Pro e desbloqueie todos os seus anúncios, sem precisar reimportar nada.')`:`openListing('${l.id}')`;
+    const lockBadge=`<span class="lock-badge"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>PRO</span>`;
+    const inactiveBadge=l._inactive?`<span class="inactive-badge">Inativo</span>`:'';
+    const rowClass=(l._locked?'locked-row':l._inactive?'inactive-row':'')+(extraCls?' '+extraCls:'');
+    return`<tr onclick="${rowClick}" class="${rowClass}"${hidden?' style="display:none"':''}>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--t3)" class="cod-cell" data-cod="${l.cod}" title="Copiar" onclick="event.stopPropagation();${l._locked?'':`copyCod('${l.cod}')`}" style="cursor:pointer;text-decoration:underline dotted">${l.cod}</td>
+      <td style="font-weight:500;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sanitize(l.nome)}${tags?'<br><span style="display:inline-flex;gap:2px;margin-top:2px">'+tags+'</span>':''}</td>
+      ${showTipo?`<td>${tipoBadge}</td>`:''}
+      <td style="font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$ ••••':fmt(l.precoD>0?l.precoD:l.preco)}</span></td>
+      <td style="font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$ ••••':fmt(l.custo)}</span></td>
+      ${showFrete?`<td style="font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$ ••••':fmt(l.frete)}</span></td>`:''}
+      <td style="font-weight:500;color:${l._locked?'var(--t3)':(l.lucro>=0?'var(--gr)':'var(--rd)')};font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$ ••••':fmt(l.lucro)}</span></td>
+      <td>${l._locked?lockBadge:l._inactive?inactiveBadge:`<span class="badge ${l.margem>=16?'b-ok':'b-nok'} prv">${l.margem.toFixed(1)}%</span>`}</td>
+      <td>${l._locked||l._inactive?'':`<button class="btn btn-sm" onclick="event.stopPropagation();openListing('${l.id}')">Editar</button>`}${l._inactive?`<button class="btn btn-sm" onclick="event.stopPropagation();openListing('${l.id}')">Ver</button>`:''}</td>
+    </tr>`;
+  };
+
+  // Card mobile de um anúncio
+  const chCardHtml=(l,extraCls,hidden)=>{
+    const tags=mkTags(l);
+    const rowClick=l._locked?`openUpgradeModal('Anúncio bloqueado','Esse anúncio está fora do limite de ${PLAN_LIMITS.anunciosPorCanal} do plano Free. Faça upgrade para Pro e desbloqueie todos os seus anúncios, sem precisar reimportar nada.')`:`openListing('${l.id}')`;
+    const lockBadge=`<span class="lock-badge"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>PRO</span>`;
+    const inactiveBadge=`<span class="inactive-badge">Inativo</span>`;
+    const cardClass=(l._locked?'locked-row':l._inactive?'inactive-card':'')+(extraCls?' '+extraCls:'');
+    return`<div class="an-card ${cardClass}" onclick="${rowClick}"${hidden?' style="display:none"':''}>
+      <div class="an-hdr">
+        <div class="an-name">${sanitize(l.nome)}</div>
+        ${l._locked?lockBadge:l._inactive?inactiveBadge:`<span class="badge ${l.margem>=16?'b-ok':'b-nok'} prv">${l.margem.toFixed(1)}%</span>`}
+      </div>
+      <div class="an-cod" onclick="event.stopPropagation();${l._locked?'':`copyCod('${l.cod}')`}" title="Copiar">${l.cod}</div>
+      ${tags?`<div class="an-tags">${tags}</div>`:''}
+      <div class="an-stats">
+        <span>PV: <strong class="${l._locked?'locked-val':'prv'}">${l._locked?'R$ ••••':fmt(l.precoD>0?l.precoD:l.preco)}</strong></span>
+        <span>Custo: <strong class="${l._locked?'locked-val':'prv'}">${l._locked?'R$ ••••':fmt(l.custo)}</strong></span>
+        <span>Lucro: <strong class="${l._locked?'locked-val':'prv'}" style="color:${l._locked?'var(--t3)':l._inactive?'var(--t3)':(l.lucro>=0?'var(--gr)':'var(--rd)')}">${l._locked?'R$ ••••':fmt(l.lucro)}</strong></span>
+      </div>
+    </div>`;
+  };
+
+  // Grupos colapsáveis por saúde (ativos) + inativos/bloqueados
+  const GRP=[
+    {k:'prej',label:'Prejuízo',color:'var(--rd)',f:l=>!l._locked&&!l._inactive&&l.margem<=0},
+    {k:'aten',label:'Atenção',color:'var(--am)',f:l=>!l._locked&&!l._inactive&&l.margem>0&&l.margem<=15},
+    {k:'ok',label:'Saudáveis',color:'var(--gr)',f:l=>!l._locked&&!l._inactive&&l.margem>15},
+    {k:'inativo',label:'Inativos',color:'var(--t3)',f:l=>l._inactive},
+    {k:'locked',label:'Bloqueados',color:'var(--pu)',f:l=>l._locked},
+  ];
+  if(_chGrpOpen===null){
+    const has=k=>listings.some(GRP.find(g=>g.k===k).f);
+    _chGrpOpen={prej:false,aten:false,ok:false,inativo:false,locked:false};
+    if(has('prej'))_chGrpOpen.prej=true; else if(has('aten'))_chGrpOpen.aten=true; else _chGrpOpen.ok=true;
+  }
+  const chevSvg='<svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>';
+  const grpHeadTr=(g,cnt)=>`<tr class="ch-grp-h" onclick="toggleChGrp('${g.k}')"><td colspan="${ncols}"><span class="ch-grp-dot" style="background:${g.color}"></span><span class="ch-grp-lbl" style="color:${g.color}">${g.label}</span><span class="ch-grp-cnt">${cnt}</span><span class="ch-grp-chev${_chGrpOpen[g.k]?' open':''}" data-k="${g.k}">${chevSvg}</span></td></tr>`;
+  const grpHeadDiv=(g,cnt)=>`<div class="ch-mgrp" onclick="toggleChGrp('${g.k}')"><span class="ch-grp-dot" style="background:${g.color}"></span><span class="ch-grp-lbl" style="color:${g.color}">${g.label}</span><span class="ch-grp-cnt">${cnt}</span><span class="ch-grp-chev${_chGrpOpen[g.k]?' open':''}" data-k="${g.k}">${chevSvg}</span></div>`;
+
+  const expBtn=document.getElementById('ch-expand-all');
+  if(expBtn){ expBtn.style.display = (st==='' && listings.length) ? '' : 'none'; const sp=expBtn.querySelector('span'); if(sp){ const allOpen=['prej','aten','ok','inativo','locked'].every(k=>_chGrpOpen[k]); sp.textContent=allOpen?'Recolher tudo':'Expandir tudo'; } }
+
   if(thead){
     thead.innerHTML='<tr><th>Código</th><th>Produto</th>'
       +(showTipo?'<th>Tipo</th>':'')
@@ -2935,54 +3085,44 @@ async function renderChannel(){
   }
   if(tbody){
     if(!listings.length){
-      tbody.innerHTML=`<tr><td colspan="9"><div class="empty"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>Nenhum anúncio. Clique em "+ Anúncio" para começar.</div></td></tr>`;
-    } else {
-      tbody.innerHTML=listings.map(l=>{
-        const tags=mkTags(l);
-        const tipoBadge=ch.type==='ml'?`<span class="badge b-t" style="font-size:10px">${l.tipo==='premium'?'Premium':'Clássico'}</span>`:'';
-        const rowClick=l._locked?`openUpgradeModal('Anúncio bloqueado','Esse anúncio está fora do limite de ${PLAN_LIMITS.anunciosPorCanal} do plano Free. Faça upgrade para Pro e desbloqueie todos os seus anúncios, sem precisar reimportar nada.')`:`openListing('${l.id}')`;
-        const lockBadge=`<span class="lock-badge"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>PRO</span>`;
-        const inactiveBadge=l._inactive?`<span class="inactive-badge">Inativo</span>`:'';
-        const rowClass=l._locked?'locked-row':l._inactive?'inactive-row':'';
-        return`<tr onclick="${rowClick}" class="${rowClass}">
-          <td style="font-family:var(--mono);font-size:11px;color:var(--t3)" class="cod-cell" data-cod="${l.cod}" title="Copiar" onclick="event.stopPropagation();${l._locked?'':`copyCod('${l.cod}')`}" style="cursor:pointer;text-decoration:underline dotted">${l.cod}</td>
-          <td style="font-weight:500;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sanitize(l.nome)}${tags?'<br><span style="display:inline-flex;gap:2px;margin-top:2px">'+tags+'</span>':''}</td>
-          ${showTipo?`<td>${tipoBadge}</td>`:''}
-          <td style="font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$\u00a0••••':fmt(l.precoD>0?l.precoD:l.preco)}</span></td>
-          <td style="font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$\u00a0••••':fmt(l.custo)}</span></td>
-          ${showFrete?`<td style="font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$\u00a0••••':fmt(l.frete)}</span></td>`:''}
-          <td style="font-weight:500;color:${l._locked?'var(--t3)':(l.lucro>=0?'var(--gr)':'var(--rd)')};font-family:var(--mono)"><span class="${l._locked?'locked-val':'prv'}">${l._locked?'R$\u00a0••••':fmt(l.lucro)}</span></td>
-          <td>${l._locked?lockBadge:l._inactive?inactiveBadge:`<span class="badge ${l.margem>=16?'b-ok':'b-nok'} prv">${l.margem.toFixed(1)}%</span>`}</td>
-          <td>${l._locked||l._inactive?'':`<button class="btn btn-sm" onclick="event.stopPropagation();openListing('${l.id}')">Editar</button>`}${l._inactive?`<button class="btn btn-sm" onclick="event.stopPropagation();openListing('${l.id}')">Ver</button>`:''}</td>
-        </tr>`;
+      tbody.innerHTML=`<tr><td colspan="${ncols}"><div class="empty"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>Nenhum anúncio. Clique em "+ Anúncio" para começar.</div></td></tr>`;
+    } else if(st===''){
+      tbody.innerHTML=GRP.map(g=>{
+        const rows=listings.filter(g.f); if(!rows.length)return '';
+        return grpHeadTr(g,rows.length)+rows.map(l=>chRowHtml(l,'g-'+g.k,!_chGrpOpen[g.k])).join('');
       }).join('');
+    } else {
+      tbody.innerHTML=listings.map(l=>chRowHtml(l,'',false)).join('');
     }
   }
-
   // Mobile cards
   const mob=document.getElementById('ch-mob-cards');
   if(mob){
-    mob.innerHTML=listings.map(l=>{
-      const tags=mkTags(l);
-      const rowClick=l._locked?`openUpgradeModal('Anúncio bloqueado','Esse anúncio está fora do limite de ${PLAN_LIMITS.anunciosPorCanal} do plano Free. Faça upgrade para Pro e desbloqueie todos os seus anúncios, sem precisar reimportar nada.')`:`openListing('${l.id}')`;
-      const lockBadge=`<span class="lock-badge"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>PRO</span>`;
-      const inactiveBadge=`<span class="inactive-badge">Inativo</span>`;
-      const cardClass=l._locked?'locked-row':l._inactive?'inactive-card':'';
-      return`<div class="an-card ${cardClass}" onclick="${rowClick}">
-        <div class="an-hdr">
-          <div class="an-name">${sanitize(l.nome)}</div>
-          ${l._locked?lockBadge:l._inactive?inactiveBadge:`<span class="badge ${l.margem>=16?'b-ok':'b-nok'} prv">${l.margem.toFixed(1)}%</span>`}
-        </div>
-        <div class="an-cod" onclick="event.stopPropagation();${l._locked?'':`copyCod('${l.cod}')`}" title="Copiar">${l.cod}</div>
-        ${tags?`<div class="an-tags">${tags}</div>`:''}
-        <div class="an-stats">
-          <span>PV: <strong class="${l._locked?'locked-val':'prv'}">${l._locked?'R$\u00a0••••':fmt(l.precoD>0?l.precoD:l.preco)}</strong></span>
-          <span>Custo: <strong class="${l._locked?'locked-val':'prv'}">${l._locked?'R$\u00a0••••':fmt(l.custo)}</strong></span>
-          <span>Lucro: <strong class="${l._locked?'locked-val':'prv'}" style="color:${l._locked?'var(--t3)':l._inactive?'var(--t3)':(l.lucro>=0?'var(--gr)':'var(--rd)')}">${l._locked?'R$\u00a0••••':fmt(l.lucro)}</strong></span>
-        </div>
-      </div>`;
-    }).join('');
+    if(!listings.length){
+      mob.innerHTML='';
+    } else if(st===''){
+      mob.innerHTML=GRP.map(g=>{
+        const rows=listings.filter(g.f); if(!rows.length)return '';
+        return grpHeadDiv(g,rows.length)+rows.map(l=>chCardHtml(l,'g-'+g.k,!_chGrpOpen[g.k])).join('');
+      }).join('');
+    } else {
+      mob.innerHTML=listings.map(l=>chCardHtml(l,'',false)).join('');
+    }
   }
+}
+
+// Abre/fecha grupos de anúncios no canal
+function toggleChGrp(k){ if(!_chGrpOpen)return; _chGrpOpen[k]=!_chGrpOpen[k]; applyChGrp(k); }
+function applyChGrp(k){
+  const open=!!(_chGrpOpen&&_chGrpOpen[k]);
+  document.querySelectorAll('.g-'+k).forEach(r=>{ r.style.display=open?'':'none'; });
+  document.querySelectorAll('.ch-grp-chev[data-k="'+k+'"]').forEach(c=>c.classList.toggle('open',open));
+}
+function toggleAllChGrp(){
+  if(!_chGrpOpen)return;
+  const keys=Object.keys(_chGrpOpen), allOpen=keys.every(k=>_chGrpOpen[k]);
+  keys.forEach(k=>{ _chGrpOpen[k]=!allOpen; applyChGrp(k); });
+  const b=document.getElementById('ch-expand-all'); if(b){ const sp=b.querySelector('span'); if(sp)sp.textContent=allOpen?'Expandir tudo':'Recolher tudo'; }
 }
 
 // ══════════════════════════════════════════════
