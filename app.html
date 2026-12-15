@@ -1164,6 +1164,39 @@ select.tbl-inp{cursor:pointer}
             <textarea id="ml-dump" readonly style="display:none;width:100%;height:220px;margin-top:10px;font-size:10.5px;font-family:var(--mono,monospace);background:var(--sur2);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px;box-sizing:border-box"></textarea>
           </div>
 
+          <div class="card" style="border-color:rgba(238,77,45,.3);background:rgba(238,77,45,.04)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+              <div style="width:36px;height:36px;border-radius:10px;background:#ee4d2d;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                <svg width="17" height="17" viewBox="0 0 24 24" stroke="#fff" fill="none" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              </div>
+              <div>
+                <div style="font-size:14px;font-weight:700">Shopee — Financeiro</div>
+                <div style="font-size:12px;color:var(--t3)">Conecte pra puxar vendas, taxas (escrow) e devoluções reais da Shopee</div>
+              </div>
+            </div>
+            <button class="btn btn-sm" id="shopee-fin-btn" onclick="conectarShopee()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%">Conectar Shopee</button>
+            <button class="btn btn-sm" onclick="testarShopeeSales()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%;margin-top:8px">Testar puxada (mês)</button>
+            <div id="shopee-contas" style="margin-top:12px"></div>
+            <div id="shopee-fin-status" style="font-size:12px;color:var(--t3);margin-top:8px;text-align:center;line-height:1.5"></div>
+            <textarea id="shopee-dump" readonly style="display:none;width:100%;height:220px;margin-top:10px;font-size:10.5px;font-family:var(--mono,monospace);background:var(--sur2);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px;box-sizing:border-box"></textarea>
+          </div>
+
+          <div class="card" style="border-color:rgba(130,87,245,.3);background:rgba(130,87,245,.04)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+              <div style="width:36px;height:36px;border-radius:10px;background:var(--pu);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                <svg width="17" height="17" viewBox="0 0 24 24" stroke="#fff" fill="none" stroke-width="2"><path d="M3 9l1-5h16l1 5"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 22V12h6v10"/></svg>
+              </div>
+              <div>
+                <div style="font-size:14px;font-weight:700">Site (Nuvemshop) — Financeiro</div>
+                <div style="font-size:12px;color:var(--t3)">Conecte pra puxar vendas do site · taxa de pagamento estimada + frete real</div>
+              </div>
+            </div>
+            <button class="btn btn-sm" id="nuvem-fin-btn" onclick="conectarNuvem()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%">Conectar Site</button>
+            <button class="btn btn-sm" onclick="testarNuvemSales()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%;margin-top:8px">Testar puxada (mês)</button>
+            <div id="nuvem-fin-status" style="font-size:12px;color:var(--t3);margin-top:8px;text-align:center;line-height:1.5"></div>
+            <textarea id="nuvem-dump" readonly style="display:none;width:100%;height:220px;margin-top:10px;font-size:10.5px;font-family:var(--mono,monospace);background:var(--sur2);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px;box-sizing:border-box"></textarea>
+          </div>
+
           <div class="card">
             <div class="card-title">Catálogo de custos</div>
             <div style="font-size:12px;color:var(--t3);margin-bottom:12px">Custo padrão por produto — preenchido automaticamente ao cadastrar anúncios</div>
@@ -2131,6 +2164,110 @@ async function conectarMLFinanceiro(){
     if(btn){ btn.disabled=false; btn.textContent='Conectar Mercado Livre'; }
   }
 }
+// ── Conectar Shopee (financeiro) — URL assinada vem do servidor (shopee-oauth) ──
+async function conectarShopee(){
+  const btn = document.getElementById('shopee-fin-btn');
+  const st = document.getElementById('shopee-fin-status');
+  try{
+    const { data:{ user } } = await SB.auth.getUser();
+    if(!user){ if(st)st.textContent='Faça login primeiro.'; return; }
+    if(btn){ btn.disabled=true; btn.textContent='Abrindo a Shopee...'; }
+    const { data, error } = await SB.functions.invoke('shopee-oauth', { body:{ action:'authurl' } });
+    if(error || !data || !data.ok || !data.url){
+      if(st)st.textContent='Erro: ' + ((data&&data.error)||(error&&error.message)||'não consegui gerar o link');
+      if(btn){ btn.disabled=false; btn.textContent='Conectar Shopee'; }
+      return;
+    }
+    window.location.href = data.url;
+  }catch(e){
+    if(st)st.textContent='Erro: ' + (e && e.message ? e.message : e);
+    if(btn){ btn.disabled=false; btn.textContent='Conectar Shopee'; }
+  }
+}
+async function testarShopeeSales(){
+  const st = document.getElementById('shopee-fin-status');
+  if(st)st.textContent='Puxando da Shopee...';
+  const hj = new Date();
+  const di = `${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,'0')}-01`;
+  const df = `${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,'0')}-${String(hj.getDate()).padStart(2,'0')}`;
+  try{
+    const { data, error } = await SB.functions.invoke('shopee-sales', { body:{ dataInicial: di, dataFinal: df } });
+    console.log('shopee-sales resposta:', data, error);
+    if(error){ if(st)st.textContent='Erro: ' + error.message; return; }
+    if(data && data.error){ if(st)st.textContent='Erro: ' + data.error; return; }
+    const money = v => 'R$ ' + Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const contas = data.contas || [];
+    let html='';
+    contas.forEach(c=>{
+      const d=c._diag||{};
+      const erro = d.orders_status && d.orders_status!==200;
+      html += `<div style="text-align:left;border-top:1px solid var(--bd);padding:8px 0"><b>${sanitize(c.apelido||('Loja '+c.shop_id))}</b> `;
+      if(erro){
+        html += `<span style="color:var(--rd)">⚠ Shopee ${d.orders_status}</span><br><span style="color:var(--rd);font-size:11px">${sanitize(String(d.orders_err||'erro na busca de pedidos').slice(0,120))}</span>`;
+      } else {
+        html += `<span style="color:var(--gr)">✓ ${c.pedidos||0} pedidos</span><br><span style="color:var(--t3);font-size:11px">Fat ${money(c.faturamento)} · Com ${money(c.comissao)} · Frete ${money(c.frete)} · Devol ${money(c.reembolso)}${c.sem_escrow?' · '+c.sem_escrow+' s/ escrow':''}</span>`;
+      }
+      html += `</div>`;
+    });
+    if(!contas.length) html='Nenhuma loja conectada.';
+    if(st)st.innerHTML = html;
+    const ta = document.getElementById('shopee-dump');
+    if(ta){ ta.style.display='block'; ta.value = JSON.stringify(data, null, 2); }
+  }catch(e){ if(st)st.textContent='Erro: ' + (e && e.message ? e.message : e); }
+}
+
+// ── Conectar Site (Nuvemshop) — URL de autorização vem do servidor ──
+async function conectarNuvem(){
+  const btn = document.getElementById('nuvem-fin-btn');
+  const st = document.getElementById('nuvem-fin-status');
+  try{
+    const { data:{ user } } = await SB.auth.getUser();
+    if(!user){ if(st)st.textContent='Faça login primeiro.'; return; }
+    if(btn){ btn.disabled=true; btn.textContent='Abrindo a Nuvemshop...'; }
+    const { data, error } = await SB.functions.invoke('nuvemshop-oauth', { body:{ action:'authurl', state:user.id } });
+    if(error || !data || !data.ok || !data.url){
+      if(st)st.textContent='Erro: ' + ((data&&data.error)||(error&&error.message)||'não consegui gerar o link');
+      if(btn){ btn.disabled=false; btn.textContent='Conectar Site'; }
+      return;
+    }
+    window.location.href = data.url;
+  }catch(e){
+    if(st)st.textContent='Erro: ' + (e && e.message ? e.message : e);
+    if(btn){ btn.disabled=false; btn.textContent='Conectar Site'; }
+  }
+}
+async function testarNuvemSales(){
+  const st = document.getElementById('nuvem-fin-status');
+  if(st)st.textContent='Puxando do site...';
+  const hj = new Date();
+  const di = `${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,'0')}-01`;
+  const df = `${hj.getFullYear()}-${String(hj.getMonth()+1).padStart(2,'0')}-${String(hj.getDate()).padStart(2,'0')}`;
+  try{
+    const { data, error } = await SB.functions.invoke('nuvemshop-sales', { body:{ dataInicial: di, dataFinal: df } });
+    console.log('nuvemshop-sales resposta:', data, error);
+    if(error){ if(st)st.textContent='Erro: ' + error.message; return; }
+    if(data && data.error){ if(st)st.textContent='Erro: ' + data.error; return; }
+    const money = v => 'R$ ' + Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const contas = data.contas || [];
+    let html='';
+    contas.forEach(c=>{
+      const d=c._diag||{};
+      const erro = d.orders_status && d.orders_status!==200;
+      html += `<div style="text-align:left;border-top:1px solid var(--bd);padding:8px 0"><b>${sanitize(c.apelido||('Loja '+c.store_id))}</b> `;
+      if(erro){
+        html += `<span style="color:var(--rd)">⚠ Nuvemshop ${d.orders_status}</span><br><span style="color:var(--rd);font-size:11px">${sanitize(String(d.orders_err||'erro na busca de pedidos').slice(0,120))}</span>`;
+      } else {
+        html += `<span style="color:var(--gr)">✓ ${c.pedidos||0} pedidos</span><br><span style="color:var(--t3);font-size:11px">Fat ${money(c.faturamento)} · Taxa ${money(c.comissao)} · Frete ${money(c.frete)} · Devol ${money(c.reembolso)}</span>`;
+      }
+      html += `</div>`;
+    });
+    if(!contas.length) html='Nenhuma loja conectada.';
+    if(st)st.innerHTML = html;
+    const ta = document.getElementById('nuvem-dump');
+    if(ta){ ta.style.display='block'; ta.value = JSON.stringify(data, null, 2); }
+  }catch(e){ if(st)st.textContent='Erro: ' + (e && e.message ? e.message : e); }
+}
+
 async function testarMLSales(){
   const st = document.getElementById('ml-fin-status');
   if(st)st.textContent='Puxando do ML...';

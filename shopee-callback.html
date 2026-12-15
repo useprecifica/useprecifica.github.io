@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Precifica — Conectando Shopee</title>
+<style>
+  body { font-family: -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #08080c; color: #f4f4f7; }
+  .box { text-align: center; padding: 32px; }
+  .icon { font-size: 48px; margin-bottom: 16px; }
+  h2 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  p { color: #9094a0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="icon">⏳</div>
+  <h2>Conectando à Shopee…</h2>
+  <p>Só um instante.</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const params  = new URLSearchParams(window.location.search);
+  const code     = params.get('code');
+  const shop_id  = params.get('shop_id');
+
+  const SB_URL          = 'https://ckqrahgkkzglqoptrvqg.supabase.co';
+  const SB_ANON         = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNrcXJhaGdra3pnbHFvcHRydnFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4OTA0NDUsImV4cCI6MjA5MjQ2NjQ0NX0.zUmMQLRGa-wU2rHd9bJ7JVwL9-32awo1VgCatY8-Qr8';
+  const SHOPEE_OAUTH_FN = SB_URL + '/functions/v1/shopee-oauth';
+
+  const iconEl = document.querySelector('.icon');
+  const h2El   = document.querySelector('h2');
+  const pEl    = document.querySelector('p');
+
+  function fail(msg){
+    iconEl.textContent = '⚠️';
+    h2El.textContent = 'Não consegui conectar';
+    pEl.textContent = msg || 'Tenta de novo em instantes.';
+  }
+
+  (async function(){
+    if (!code || !shop_id) { fail('Faltou o código da Shopee no retorno.'); return; }
+    try {
+      const sb = window.supabase.createClient(SB_URL, SB_ANON);
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { fail('Faça login no Precifica nesta mesma aba e tente de novo.'); return; }
+
+      const r = await fetch(SHOPEE_OAUTH_FN, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SB_ANON,
+          'Authorization': 'Bearer ' + session.access_token
+        },
+        body: JSON.stringify({ action: 'token', code: code, shop_id: shop_id })
+      });
+      const d = await r.json();
+      if (d && d.ok) {
+        iconEl.textContent = '✓';
+        h2El.textContent = 'Shopee conectada!' + (d.apelido ? ' (' + d.apelido + ')' : '');
+        pEl.textContent = 'Pode fechar esta aba e voltar ao Precifica.';
+      } else {
+        fail((d && d.error) ? ('Erro: ' + d.error) : 'Tenta de novo.');
+      }
+    } catch (e) { fail(String(e)); }
+  })();
+</script>
+</body>
+</html>
