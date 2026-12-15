@@ -2322,6 +2322,21 @@ async function renderMlContas(){
   }catch(e){ el.innerHTML=''; }
 }
 
+async function renderShopeeContas(){
+  const el=document.getElementById('shopee-contas'); if(!el) return;
+  el.innerHTML='<span style="font-size:12px;color:var(--t3)">Verificando lojas conectadas…</span>';
+  try{
+    const { data, error } = await SB.functions.invoke('shopee-sales', { body:{ contas_only:true } });
+    const contas = (data&&data.contas)||[];
+    if(error || !data || data.error || !contas.length){
+      el.innerHTML='<div style="font-size:12px;color:var(--t3)">Nenhuma loja da Shopee conectada ainda.</div>';
+      return;
+    }
+    el.innerHTML='<div style="font-size:11px;color:var(--t2);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Lojas conectadas</div>'+
+      contas.map(c=>`<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid var(--bd)"><span style="color:var(--gr)">✓</span><b>${sanitize(c.apelido||('Loja '+c.shop_id))}</b><span style="color:var(--t3);font-size:11px;margin-left:auto">#${c.shop_id}</span></div>`).join('');
+  }catch(e){ el.innerHTML=''; }
+}
+
 // Hero de vendas no Dash inicial, com seletor Hoje · Semana · Mês
 function renderSalesHero(){
   const el = document.getElementById('dash-sales-hero');
@@ -2826,7 +2841,7 @@ function goTab(tab,chId){
   else if(tab==='insights')renderInsights();
   else if(tab==='custos')renderProdutosList();
   else if(tab==='sim')renderSim();
-  else if(tab==='config'){updateConfig();renderMlContas();}
+  else if(tab==='config'){updateConfig();renderMlContas();renderShopeeContas();}
   document.querySelector('.content').scrollTop=0;
 }
 
