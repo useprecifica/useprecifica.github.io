@@ -2447,7 +2447,18 @@ let _finCanal = 'ml';
 const FIN_CANAIS = {
   ml:     { nome:'Mercado Livre', fn:'ml-sales',     comLabel:'Comissão ML',     naoConectado:'Conecte seu Mercado Livre', ondeConectar:'Mercado Livre — Financeiro' },
   shopee: { nome:'Shopee',        fn:'shopee-sales', comLabel:'Comissão Shopee', naoConectado:'Conecte sua Shopee',        ondeConectar:'Shopee — Financeiro' },
+  geral:  { nome:'Consolidado',   fn:null,           comLabel:'Comissão',        naoConectado:'Conecte ML ou Shopee',     ondeConectar:'Mercado Livre — Financeiro ou Shopee — Financeiro' },
 };
+// normaliza a resposta de um canal em lista de contas, marcando o canal
+function finContasDe(data, canal){
+  if(!data || data.error) return [];
+  const nome = (FIN_CANAIS[canal]||{}).nome || canal;
+  const arr = (Array.isArray(data.contas) && data.contas.length)
+    ? data.contas
+    : [{ ml_user_id:'unica', apelido:nome, pedidos:data.pedidos||0, faturamento:data.faturamento||0, comissao:data.comissao||0, frete:data.frete||0, reembolso:data.reembolso||0 }];
+  arr.forEach(c=>{ c.canal=c.canal||canal; c._k=finAcctKey(c); });
+  return arr;
+}
 // chave da conta: ML usa ml_user_id, Shopee usa shop_id/id
 function finAcctKey(c){ return String(c.ml_user_id ?? c.id ?? c.shop_id ?? 'unica'); }
 
@@ -2536,11 +2547,12 @@ function renderFinanceiro(){
   const subEl=document.getElementById('fin-sub');
   if(subEl)subEl.textContent=`${di.split('-').reverse().join('/')} a ${df.split('-').reverse().join('/')}`;
 
+  const carregandoDe = _finCanal==='geral' ? 'do Mercado Livre e da Shopee' : ('do '+cfg.nome);
   content.innerHTML=`<div class="sales-hero"><div class="sh-top"><div class="sh-ico">${ICO_MONEY}</div><div class="sh-label">Resultado do mês</div></div><div class="sh-skel"></div></div>
-    <div style="text-align:center;padding:26px 0;color:var(--t3);font-size:13px">Puxando do ${cfg.nome} e calculando o resultado real… pode levar alguns segundos.</div>`;
+    <div style="text-align:center;padding:26px 0;color:var(--t3);font-size:13px">Puxando ${carregandoDe} e calculando o resultado real… pode levar alguns segundos.</div>`;
 
   const canalAtual=_finCanal;
-  fetchCanal(_finCanal,di,df,(data,cached)=>{
+  function renderFinData(data,cached){
     if(canalAtual!==_finCanal) return; // trocou de canal durante a carga
     if(!data||(data.error && data.error!=='ml_nao_conectado' && data.error!=='sem_login')){
       content.innerHTML=`<div class="card" style="text-align:center;padding:30px;color:var(--rd);font-size:13px">Não consegui puxar os dados${data&&data.error?` (${data.error})`:''}. Tenta de novo em instantes.</div>`;
@@ -2562,7 +2574,7 @@ function renderFinanceiro(){
       return;
     }
 
-    contas.forEach(c=>{ c._k=finAcctKey(c); });
+    contas.forEach(c=>{ if(!c._k) c._k=finAcctKey(c); });
     const multi = contas.length>1;
     if(_finConta!=='consolidado' && !contas.some(c=>c._k===String(_finConta))) _finConta='consolidado';
 
@@ -2612,7 +2624,8 @@ function renderFinanceiro(){
           const r=(c.faturamento||0)-(c.comissao||0)-(c.frete||0)-(c.reembolso||0)-dasDe(c);
           const rc=r>=0?'var(--gr)':'var(--rd)';
           const p=c.faturamento>0?(r/c.faturamento*100).toFixed(1).replace('.',','):'0';
-          return `<div class="cl" style="cursor:pointer" onclick="_finConta='${c._k}';renderFinanceiro()"><div class="cl-label"><b>${sanitize(c.apelido||('Conta '+c._k))}</b> <span style="color:var(--t3);font-size:11px">${c.pedidos||0} ped · fat ${money(c.faturamento)}</span></div><div class="cl-val prv" style="color:${rc}">${money(r)} <span style="font-size:11px;color:var(--t3)">${p}%</span></div></div>`;
+          const tag = (_finCanal==='geral' && c.canal) ? ` <span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:${c.canal==='shopee'?'rgba(238,77,45,.16);color:#ee4d2d':'rgba(255,229,0,.14);color:#e0c200'}">${c.canal==='shopee'?'Shopee':'ML'}</span>` : '';
+          return `<div class="cl" style="cursor:pointer" onclick="_finConta='${c._k}';renderFinanceiro()"><div class="cl-label"><b>${sanitize(c.apelido||('Conta '+c._k))}</b>${tag} <span style="color:var(--t3);font-size:11px">${c.pedidos||0} ped · fat ${money(c.faturamento)}</span></div><div class="cl-val prv" style="color:${rc}">${money(r)} <span style="font-size:11px;color:var(--t3)">${p}%</span></div></div>`;
         }).join('')}
       </div>`;
     }
@@ -2653,7 +2666,23 @@ function renderFinanceiro(){
       <div class="card" style="background:rgba(130,87,245,.05);border-color:rgba(130,87,245,.25);margin-top:14px">
         <div style="font-size:12.5px;color:var(--t2);line-height:1.5"><b style="color:#a78bfa">Em breve:</b> parcelamento, antecipação e Ads (billing do ML) automáticos · devoluções por motivo (defeito, transporte…) com o que foi ressarcido · depois custo de produto e custos fixos pro lucro final.</div>
       </div>`;
-  });
+  }
+
+  // dispatch: canal único (ML/Shopee) ou consolidado (os dois juntos)
+  if(_finCanal==='geral'){
+    const got={}; let anyCached=false;
+    const comb=()=>{
+      if(canalAtual!==_finCanal) return;
+      if(!('ml' in got) || !('shopee' in got)) return; // espera os dois
+      const contas=[...finContasDe(got.ml,'ml'), ...finContasDe(got.shopee,'shopee')];
+      const consolidado=contas.reduce((a,c)=>({pedidos:a.pedidos+(c.pedidos||0),faturamento:a.faturamento+(c.faturamento||0),comissao:a.comissao+(c.comissao||0),frete:a.frete+(c.frete||0),reembolso:a.reembolso+(c.reembolso||0)}),{pedidos:0,faturamento:0,comissao:0,frete:0,reembolso:0});
+      renderFinData({ contas, consolidado }, anyCached);
+    };
+    fetchCanal('ml',di,df,(d,cached)=>{ if(canalAtual!==_finCanal)return; got.ml=d; anyCached=anyCached||cached; comb(); });
+    fetchCanal('shopee',di,df,(d,cached)=>{ if(canalAtual!==_finCanal)return; got.shopee=d; anyCached=anyCached||cached; comb(); });
+  } else {
+    fetchCanal(_finCanal,di,df,renderFinData);
+  }
 }
 
 // Drill-down: lista as vendas de um campo (comissão, frete, etc.), ordenado por valor
