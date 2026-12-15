@@ -2313,6 +2313,7 @@ async function renderMlContas(){
   try{
     const { data, error } = await SB.functions.invoke('ml-sales', { body:{ contas_only:true } });
     const contas = (data&&data.contas)||[];
+    finCacheBust('ml', contas.map(c=>c.ml_user_id ?? c.id));
     if(error || !data || data.error || !contas.length){
       el.innerHTML='<div style="font-size:12px;color:var(--t3)">Nenhuma conta do Mercado Livre conectada ainda.</div>';
       return;
@@ -2328,6 +2329,7 @@ async function renderShopeeContas(){
   try{
     const { data, error } = await SB.functions.invoke('shopee-sales', { body:{ contas_only:true } });
     const contas = (data&&data.contas)||[];
+    finCacheBust('shopee', contas.map(c=>c.shop_id ?? c.id));
     if(error || !data || data.error || !contas.length){
       el.innerHTML='<div style="font-size:12px;color:var(--t3)">Nenhuma loja da Shopee conectada ainda.</div>';
       return;
@@ -2473,6 +2475,17 @@ function finContasDe(data, canal){
     : [{ ml_user_id:'unica', apelido:nome, pedidos:data.pedidos||0, faturamento:data.faturamento||0, comissao:data.comissao||0, frete:data.frete||0, reembolso:data.reembolso||0 }];
   arr.forEach(c=>{ c.canal=c.canal||canal; c._k=finAcctKey(c); });
   return arr;
+}
+// Limpa o cache de vendas de um canal (e do consolidado) quando o conjunto de contas muda.
+function finCacheBust(canal, ids){
+  try{
+    const sig=(ids||[]).map(String).sort().join(',');
+    const kSig='finsig_'+canal;
+    if(localStorage.getItem(kSig)!==sig){
+      Object.keys(localStorage).forEach(k=>{ if(k.indexOf('finsalescache_'+canal+'_')===0 || k.indexOf('finsalescache_geral_')===0) localStorage.removeItem(k); });
+      localStorage.setItem(kSig,sig);
+    }
+  }catch(e){}
 }
 // chave da conta: ML usa ml_user_id, Shopee usa shop_id/id
 function finAcctKey(c){ return String(c.ml_user_id ?? c.id ?? c.shop_id ?? 'unica'); }
