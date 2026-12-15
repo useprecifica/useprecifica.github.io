@@ -1216,8 +1216,9 @@ select.tbl-inp{cursor:pointer}
 
         <div id="p-financeiro" style="display:none">
           <div class="ph">
-            <div class="ph-left"><div class="ph-title">Financeiro</div><div class="ph-sub">Resultado real · Mercado Livre · <span id="fin-sub">—</span></div></div>
+            <div class="ph-left"><div class="ph-title">Financeiro</div><div class="ph-sub">Resultado real · <span id="fin-canal-nome">Mercado Livre</span> · <span id="fin-sub">—</span></div></div>
           </div>
+          <div class="dash-lojas" id="fin-canais"></div>
           <div class="dash-lojas" id="fin-periodo"></div>
           <div id="fin-content"></div>
         </div>
@@ -2442,6 +2443,26 @@ function relChart(por_dia, di, df){
 let CUSTOS_FIXOS = [];
 let _finPeriodo = 'mes';
 let _finConta = 'consolidado';
+let _finCanal = 'ml';
+const FIN_CANAIS = {
+  ml:     { nome:'Mercado Livre', fn:'ml-sales',     comLabel:'Comissão ML',     naoConectado:'Conecte seu Mercado Livre', ondeConectar:'Mercado Livre — Financeiro' },
+  shopee: { nome:'Shopee',        fn:'shopee-sales', comLabel:'Comissão Shopee', naoConectado:'Conecte sua Shopee',        ondeConectar:'Shopee — Financeiro' },
+};
+// chave da conta: ML usa ml_user_id, Shopee usa shop_id/id
+function finAcctKey(c){ return String(c.ml_user_id ?? c.id ?? c.shop_id ?? 'unica'); }
+
+// fetch genérico por canal (com cache por canal+período)
+function fetchCanal(canal,di,df,cb){
+  const cfg=FIN_CANAIS[canal];
+  const key='finsalescache_'+canal+'_'+di+'_'+df;
+  let had=false;
+  try{ const c=JSON.parse(localStorage.getItem(key)||'null'); if(c){had=true;cb(c,true);} }catch(e){}
+  SB.functions.invoke(cfg.fn,{body:{dataInicial:di,dataFinal:df}}).then(res=>{
+    const d=res&&res.data;
+    if(d&&!d.error){ try{localStorage.setItem(key,JSON.stringify(d));}catch(e){} cb(d,false); }
+    else cb(d||{error:'erro'},false,had);
+  }).catch(()=>cb({error:'erro'},false,had));
+}
 function finDasPct(seller){
   try{
     if(seller && seller!=='consolidado' && seller!=='unica'){
@@ -2497,6 +2518,13 @@ async function delCustoFixo(id){
 }
 
 function renderFinanceiro(){
+  const cfg=FIN_CANAIS[_finCanal]||FIN_CANAIS.ml;
+  // seletor de canal (ML / Shopee)
+  const cr=document.getElementById('fin-canais');
+  if(cr){
+    cr.innerHTML=Object.entries(FIN_CANAIS).map(([k,c])=>`<button class="dash-loja${_finCanal===k?' active':''}" onclick="if(_finCanal!=='${k}'){_finCanal='${k}';_finConta='consolidado';renderFinanceiro();}">${c.nome}</button>`).join('');
+  }
+  const nomeEl=document.getElementById('fin-canal-nome'); if(nomeEl)nomeEl.textContent=cfg.nome;
   const pr=document.getElementById('fin-periodo');
   if(pr){
     const opts=[['hoje','Hoje'],['7d','Semana'],['mes','Este mês'],['mespassado','Mês passado']];
@@ -2509,58 +2537,67 @@ function renderFinanceiro(){
   if(subEl)subEl.textContent=`${di.split('-').reverse().join('/')} a ${df.split('-').reverse().join('/')}`;
 
   content.innerHTML=`<div class="sales-hero"><div class="sh-top"><div class="sh-ico">${ICO_MONEY}</div><div class="sh-label">Resultado do mês</div></div><div class="sh-skel"></div></div>
-    <div style="text-align:center;padding:26px 0;color:var(--t3);font-size:13px">Puxando do Mercado Livre e calculando o frete real… pode levar alguns segundos.</div>`;
+    <div style="text-align:center;padding:26px 0;color:var(--t3);font-size:13px">Puxando do ${cfg.nome} e calculando o resultado real… pode levar alguns segundos.</div>`;
 
-  fetchMlSales(di,df,(data,cached)=>{
-    if(!data||data.error){
-      if(data&&data.error==='ml_nao_conectado'){
-        content.innerHTML=`<div class="card" style="text-align:center;padding:36px 24px">
-          <div class="sh-ico" style="margin:0 auto 14px">${ICO_MONEY}</div>
-          <div style="font-size:16px;font-weight:700;margin-bottom:6px">Conecte seu Mercado Livre</div>
-          <p style="color:var(--t3);font-size:13px;line-height:1.5">Vá em <b>Configurações → Mercado Livre — Financeiro → Conectar</b> e volte aqui.</p></div>`;
-        return;
-      }
+  const canalAtual=_finCanal;
+  fetchCanal(_finCanal,di,df,(data,cached)=>{
+    if(canalAtual!==_finCanal) return; // trocou de canal durante a carga
+    if(!data||(data.error && data.error!=='ml_nao_conectado' && data.error!=='sem_login')){
       content.innerHTML=`<div class="card" style="text-align:center;padding:30px;color:var(--rd);font-size:13px">Não consegui puxar os dados${data&&data.error?` (${data.error})`:''}. Tenta de novo em instantes.</div>`;
       return;
     }
     const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-    // normaliza: contas[] (novo multi-conta) ou shape antigo (uma conta no top-level)
-    const contas = Array.isArray(data.contas) && data.contas.length
+    // normaliza: contas[] (multi-conta) ou shape antigo (uma conta no top-level, só ML)
+    let contas = (Array.isArray(data.contas) && data.contas.length)
       ? data.contas
-      : [{ ml_user_id:'unica', apelido:'Mercado Livre', pedidos:data.pedidos||0, faturamento:data.faturamento||0, comissao:data.comissao||0, frete:data.frete||0, reembolso:data.reembolso||0 }];
+      : (data.error ? [] : [{ ml_user_id:'unica', apelido:cfg.nome, pedidos:data.pedidos||0, faturamento:data.faturamento||0, comissao:data.comissao||0, frete:data.frete||0, reembolso:data.reembolso||0 }]);
+
+    // não conectado / sem loja
+    if(!contas.length){
+      content.innerHTML=`<div class="card" style="text-align:center;padding:36px 24px">
+        <div class="sh-ico" style="margin:0 auto 14px">${ICO_MONEY}</div>
+        <div style="font-size:16px;font-weight:700;margin-bottom:6px">${cfg.naoConectado}</div>
+        <p style="color:var(--t3);font-size:13px;line-height:1.5">Vá em <b>Configurações → ${cfg.ondeConectar} → Conectar</b> e volte aqui.</p></div>`;
+      return;
+    }
+
+    contas.forEach(c=>{ c._k=finAcctKey(c); });
     const multi = contas.length>1;
-    if(_finConta!=='consolidado' && !contas.some(c=>String(c.ml_user_id)===String(_finConta))) _finConta='consolidado';
+    if(_finConta!=='consolidado' && !contas.some(c=>c._k===String(_finConta))) _finConta='consolidado';
 
     // aviso de erro na tela (ex.: 403 sem permissão de pedidos)
     const comErro = contas.filter(c=>c._diag && c._diag.orders_status && c._diag.orders_status!==200);
-    const bannerErro = comErro.length ? `<div class="card" style="border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08);margin-bottom:12px"><div style="font-size:12.5px;color:#fca5a5;line-height:1.5"><b>⚠ Não consegui puxar ${comErro.map(c=>sanitize(c.apelido||'conta')).join(' e ')}:</b> ${comErro[0]._diag.orders_status===403?'falta a permissão de <b>Pedidos (Orders_v2)</b> no app do ML — ligue ela e reconecte a conta.':comErro[0]._diag.orders_status===401?'token expirado — reconecte a conta.':'erro '+comErro[0]._diag.orders_status+' na busca de pedidos.'}</div></div>` : '';
+    const bannerErro = comErro.length ? `<div class="card" style="border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08);margin-bottom:12px"><div style="font-size:12.5px;color:#fca5a5;line-height:1.5"><b>⚠ Não consegui puxar ${comErro.map(c=>sanitize(c.apelido||'conta')).join(' e ')}:</b> ${comErro[0]._diag.orders_status===403?'falta permissão no app do '+cfg.nome+' — reconecte a conta.':comErro[0]._diag.orders_status===401?'token expirado — reconecte a conta.':'erro '+comErro[0]._diag.orders_status+' na busca de pedidos.'}</div></div>` : '';
 
-    const dasDe = c => (c.faturamento||0)*finDasPct(c.ml_user_id)/100;
+    const dasDe = c => (c.faturamento||0)*finDasPct(c._k)/100;
 
     // dataset selecionado (consolidado = soma das contas)
     let sel, dasPct, das, isCons;
     if(_finConta==='consolidado'){
       isCons=true;
-      sel = data.consolidado || contas.reduce((a,c)=>({pedidos:a.pedidos+c.pedidos,faturamento:a.faturamento+c.faturamento,comissao:a.comissao+c.comissao,frete:a.frete+c.frete,reembolso:a.reembolso+c.reembolso}),{pedidos:0,faturamento:0,comissao:0,frete:0,reembolso:0});
+      sel = (contas.length===1 ? contas[0] : null) || data.consolidado || contas.reduce((a,c)=>({pedidos:a.pedidos+c.pedidos,faturamento:a.faturamento+c.faturamento,comissao:a.comissao+c.comissao,frete:a.frete+c.frete,reembolso:a.reembolso+c.reembolso}),{pedidos:0,faturamento:0,comissao:0,frete:0,reembolso:0});
       das = contas.reduce((s,c)=>s+dasDe(c),0);
-      dasPct=null;
+      dasPct = contas.length===1 ? finDasPct(contas[0]._k) : null;
     } else {
       isCons=false;
-      sel = contas.find(c=>String(c.ml_user_id)===String(_finConta));
-      dasPct = finDasPct(sel.ml_user_id);
+      sel = contas.find(c=>c._k===String(_finConta));
+      dasPct = finDasPct(sel._k);
       das = dasDe(sel);
     }
     const fat=sel.faturamento||0, com=sel.comissao||0, frete=sel.frete||0, reemb=sel.reembolso||0;
     // detalhe por pedido (drill-down ao clicar nas linhas)
     window._finPedidos = isCons ? contas.flatMap(c=>c.pedidos_lista||[]) : (sel.pedidos_lista||[]);
+    // devoluções detalhadas (Shopee traz devolucoes_lista com status/motivo)
+    window._finDevol = isCons ? contas.flatMap(c=>c.devolucoes_lista||[]) : (sel.devolucoes_lista||[]);
+    const temDevol = reemb>0.005 || (Array.isArray(window._finDevol) && window._finDevol.length>0);
     const result = fat-com-frete-reemb-das;
     const pctf=v=>fat>0?(v/fat*100).toFixed(1).replace('.',','):'0';
     const rcolor=result>=0?'var(--gr)':'var(--rd)';
 
     // seletor de conta (só com 2+ contas)
     const segBtn=(k,l)=>`<button class="dash-loja${String(_finConta)===String(k)?' active':''}" onclick="_finConta='${k}';renderFinanceiro()">${l}</button>`;
-    const seletor = multi ? `<div class="dash-lojas">${segBtn('consolidado','Consolidado')}${contas.map(c=>segBtn(String(c.ml_user_id), sanitize(c.apelido||('Conta '+c.ml_user_id)))).join('')}</div>` : '';
+    const seletor = multi ? `<div class="dash-lojas">${segBtn('consolidado','Consolidado')}${contas.map(c=>segBtn(c._k, sanitize(c.apelido||('Conta '+c._k)))).join('')}</div>` : '';
 
     const segs=[['Resultado',result>0?result:0,'#22c55e'],['Frete',frete,'#f59e0b'],['Imposto',das,'#ef4444'],['Comissão',com,'#3b82f6'],['Devoluções',reemb,'#f472b6']].filter(s=>s[1]>0.005);
     const segbar=segs.map(([n,v,c])=>`<div style="width:${(v/fat*100).toFixed(2)}%;background:${c}" title="${n}"></div>`).join('');
@@ -2575,14 +2612,16 @@ function renderFinanceiro(){
           const r=(c.faturamento||0)-(c.comissao||0)-(c.frete||0)-(c.reembolso||0)-dasDe(c);
           const rc=r>=0?'var(--gr)':'var(--rd)';
           const p=c.faturamento>0?(r/c.faturamento*100).toFixed(1).replace('.',','):'0';
-          return `<div class="cl" style="cursor:pointer" onclick="_finConta='${c.ml_user_id}';renderFinanceiro()"><div class="cl-label"><b>${sanitize(c.apelido||('Conta '+c.ml_user_id))}</b> <span style="color:var(--t3);font-size:11px">${c.pedidos||0} ped · fat ${money(c.faturamento)}</span></div><div class="cl-val prv" style="color:${rc}">${money(r)} <span style="font-size:11px;color:var(--t3)">${p}%</span></div></div>`;
+          return `<div class="cl" style="cursor:pointer" onclick="_finConta='${c._k}';renderFinanceiro()"><div class="cl-label"><b>${sanitize(c.apelido||('Conta '+c._k))}</b> <span style="color:var(--t3);font-size:11px">${c.pedidos||0} ped · fat ${money(c.faturamento)}</span></div><div class="cl-val prv" style="color:${rc}">${money(r)} <span style="font-size:11px;color:var(--t3)">${p}%</span></div></div>`;
         }).join('')}
       </div>`;
     }
 
-    const dasLabel = isCons
-      ? `− Imposto <span style="color:var(--t3);font-size:11px">DAS somado por conta</span>`
-      : `− Imposto <span class="das-inp" onclick="editDas('${sel.ml_user_id}')">DAS ${String(dasPct).replace('.',',')}% ✎</span>`;
+    const dasEditavel = !isCons || contas.length===1;
+    const dasKey = !isCons ? sel._k : (contas.length===1 ? contas[0]._k : null);
+    const dasLabel = dasEditavel
+      ? `− Imposto <span class="das-inp" onclick="editDas('${dasKey}')">DAS ${String(dasPct).replace('.',',')}% ✎</span>`
+      : `− Imposto <span style="color:var(--t3);font-size:11px">DAS somado por conta</span>`;
 
     content.innerHTML=`
       ${seletor}
@@ -2602,9 +2641,9 @@ function renderFinanceiro(){
       <div class="sec-h">${ICO_MONEY}De onde veio o resultado</div>
       <div class="card" style="margin-top:0">
         <div class="cl cl-click" onclick="finDetalhe('total','Faturamento por venda')"><div class="cl-label">Faturamento <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--gr)">${money(fat)}</div></div>
-        <div class="cl cl-click" onclick="finDetalhe('comissao','Comissão por venda')"><div class="cl-label">− Comissão ML <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--rd)">−${money(com)}</div></div>
+        <div class="cl cl-click" onclick="finDetalhe('comissao','${cfg.comLabel} por venda')"><div class="cl-label">− ${cfg.comLabel} <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--rd)">−${money(com)}</div></div>
         <div class="cl cl-click" onclick="finDetalhe('frete','Frete por venda')"><div class="cl-label">− Frete <span class="cl-chev">›</span></div><div class="cl-val prv" style="color:var(--rd)">−${money(frete)}</div></div>
-        <div class="cl${reemb>0?' cl-click':''}"${reemb>0?` onclick="finDetalhe('reembolso','Devoluções por venda')"`:''}><div class="cl-label">− Devoluções <span style="color:var(--t3);font-size:11px">reembolsado</span>${reemb>0?' <span class="cl-chev">›</span>':''}</div><div class="cl-val prv" style="color:${reemb>0?'var(--rd)':'var(--t3)'}">−${money(reemb)}</div></div>
+        <div class="cl${temDevol?' cl-click':''}"${temDevol?` onclick="finDevolClick()"`:''}><div class="cl-label">− Devoluções <span style="color:var(--t3);font-size:11px">reembolsado</span>${temDevol?' <span class="cl-chev">›</span>':''}</div><div class="cl-val prv" style="color:${reemb>0?'var(--rd)':'var(--t3)'}">−${money(reemb)}</div></div>
         <div class="cl"><div class="cl-label">${dasLabel}</div><div class="cl-val prv" style="color:var(--rd)">−${money(das)}</div></div>
         <div class="cl cl-sub"><div class="cl-label">= Resultado do marketplace</div><div class="cl-val prv" style="color:${rcolor}">${money(result)} <span style="font-size:11px;color:var(--t3)">(${pctf(result)}%)</span></div></div>
       </div>
@@ -2635,6 +2674,29 @@ function finDetalhe(campo, label){
   ov.innerHTML=`<div class="fd-panel"><div class="fd-head"><div><div class="fd-title">${label}</div><div class="fd-sub">${list.length} venda${list.length!==1?'s':''} · total <b class="prv" style="color:${neg?'var(--rd)':'var(--gr)'}">${neg?'−':''}${money(tot)}</b></div></div><button class="fd-x" onclick="this.closest('.fd-overlay').remove()">✕</button></div><div class="fd-list prv">${rows}</div></div>`;
   document.body.appendChild(ov);
 }
+
+// Drill-down de devoluções (Shopee): status + motivo; canceladas aparecem mas não contam
+const _DEV_STT={CANCELLED:'Cancelada',ACCEPTED:'Aceita',PROCESSING:'Em análise',CLOSED:'Encerrada',REQUESTED:'Solicitada',JUDGING:'Em disputa'};
+const _DEV_RSN={DAMAGED_OTHERS:'Avaria/dano',ITEM_MISSING:'Item faltando',CHANGE_MIND:'Arrependimento',WRONG_ITEM:'Item errado',FUNCTIONAL_DEFECTIVE:'Defeito',NOT_RECEIVED:'Não recebido'};
+function finDevolucoes(){
+  const list=(window._finDevol||[]).slice().sort((a,b)=>{
+    const ca=String(a.status).toUpperCase()==='CANCELLED'?1:0, cb=String(b.status).toUpperCase()==='CANCELLED'?1:0;
+    if(ca!==cb)return ca-cb; // contadas primeiro, canceladas no fim
+    return Number(b.refund||0)-Number(a.refund||0);
+  });
+  const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const contado=list.filter(d=>String(d.status).toUpperCase()!=='CANCELLED').reduce((s,d)=>s+Number(d.refund||0),0);
+  const rows=list.map(d=>{
+    const st=String(d.status||'').toUpperCase(), cancel=st==='CANCELLED';
+    const stL=_DEV_STT[st]||st, rsn=_DEV_RSN[String(d.reason||'').toUpperCase()]||d.reason||'';
+    const meta=[rsn, stL+(cancel?' · não contada':''), d.texto?('"'+String(d.texto).slice(0,60)+'"'):''].filter(Boolean).join(' · ');
+    return `<div class="fd-row" style="${cancel?'opacity:.5':''}"><div class="fd-info"><div class="fd-t">${sanitize(d.titulo||'—')}</div><div class="fd-m">${sanitize(meta)}</div></div><div class="fd-v" style="color:${cancel?'var(--t3)':'var(--rd)'}">${cancel?'':'−'}${money(d.refund)}</div></div>`;
+  }).join('') || '<div style="padding:28px;text-align:center;color:var(--t3);font-size:13px">Sem devoluções no período.</div>';
+  const ov=document.createElement('div'); ov.className='fd-overlay'; ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML=`<div class="fd-panel"><div class="fd-head"><div><div class="fd-title">Devoluções</div><div class="fd-sub">${list.length} no período · contado <b class="prv" style="color:var(--rd)">−${money(contado)}</b> · canceladas não contam</div></div><button class="fd-x" onclick="this.closest('.fd-overlay').remove()">✕</button></div><div class="fd-list prv">${rows}</div></div>`;
+  document.body.appendChild(ov);
+}
+function finDevolClick(){ if(window._finDevol && window._finDevol.length) finDevolucoes(); else finDetalhe('reembolso','Devoluções por venda'); }
 
 async function renderRelatorio(){
   const pr = document.getElementById('rel-periodo');
