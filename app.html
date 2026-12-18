@@ -219,6 +219,17 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 .sim-img-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
 .sim-img-lightbox img{max-width:90vw;max-height:90vh;border-radius:10px}
 .dash-lojas{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.cod-card{background:var(--sur);border:1px solid var(--bd);border-radius:var(--rs2);padding:14px 16px;margin-bottom:16px}
+.cod-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px}
+.cod-head button{margin-left:auto;background:none;border:none;color:var(--t3);cursor:pointer;font-size:14px}
+.cod-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cod-it{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--sur2);border:1px solid var(--bd);cursor:pointer;transition:border-color .15s}
+.cod-it:hover{border-color:var(--pu)}
+.cod-it .cc{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:22px;font-weight:800;letter-spacing:2px;color:var(--t)}
+.cod-it .cn{font-size:11.5px;color:var(--t2);font-weight:600}
+.cod-it .cq{margin-left:auto;font-size:11px;font-weight:700;color:var(--t3);text-align:right;white-space:nowrap}
+.cod-it.velho .cc{color:var(--t3);text-decoration:line-through}
+.cod-it.velho .cq{color:var(--am)}
 .dash-loja{padding:7px 15px;border-radius:100px;border:1px solid var(--bd2);background:var(--sur);color:var(--t2);font-size:12.5px;font-weight:600;font-family:var(--font);cursor:pointer;transition:all .15s var(--ease)}
 .dash-loja:hover{border-color:var(--pu);color:var(--t)}
 .dash-loja.active{background:var(--pu-grad);border-color:var(--pu2);color:#fff}
@@ -817,6 +828,7 @@ select.tbl-inp{cursor:pointer}
             <div class="ph-left"><div class="ph-title">Painel</div><div class="ph-sub" id="dash-sub">Carregando...</div></div>
           </div>
           <div id="onb-container"></div>
+          <div id="dash-codigos"></div>
           <div class="dash-lojas" id="dash-lojas"></div>
           <div class="dash-kpis" id="dash-kpis">
             <div class="dk"><div class="dk-l"><svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Faturamento</div><div class="dk-v prv" id="kpi-fat">—</div><div class="dk-d" id="kpi-fat-d"></div></div>
@@ -3057,8 +3069,36 @@ function renderCanaisHub(){
 // ══════════════════════════════════════════════
 // RENDER DASH
 // ══════════════════════════════════════════════
+// ── Códigos de autorização do dia (ML) — capturados pela extensão ──
+async function renderCodigos(){
+  const box=document.getElementById('dash-codigos'); if(!box||!SB||!USER) return;
+  let rows=[];
+  try{
+    const r=await SB.from('ml_auth_codes').select('*').eq('user_id',USER.id).order('data',{ascending:false}).limit(20);
+    if(r.error) throw r.error; rows=r.data||[];
+  }catch(e){ box.innerHTML=''; return; } // tabela ainda não criada
+  if(!rows.length){ box.innerHTML=''; return; }
+  const d=new Date(); const hoje=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const porConta={}; rows.forEach(r=>{ if(!porConta[r.ml_user_id]) porConta[r.ml_user_id]=r; }); // mais recente de cada conta
+  const itens=Object.values(porConta).sort((a,b)=>(a.conta||'').localeCompare(b.conta||''));
+  const hora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const dia=s=>s.split('-').reverse().slice(0,2).join('/');
+  box.innerHTML=`<div class="cod-card"><div class="cod-head">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      Códigos de autorização · ML<button onclick="renderCodigos()" title="Atualizar">↻</button></div>
+    <div class="cod-grid">${itens.map(r=>{const velho=r.data!==hoje;return `<div class="cod-it ${velho?'velho':''}" onclick="copiarCodigo('${r.codigo}',${velho})" title="${velho?'Código de outro dia — abra Vendas no ML pra atualizar':'Toque pra copiar'}">
+      <div><div class="cc">${r.codigo}</div><div class="cn">${r.conta||r.ml_user_id}</div></div>
+      <div class="cq">${velho?'⚠ de '+dia(r.data)+'<br>abra Vendas no ML':'hoje<br>'+hora(r.captured_at)}</div></div>`;}).join('')}</div></div>`;
+}
+function copiarCodigo(c,velho){
+  const el=[...document.querySelectorAll('.cod-it')].find(x=>x.querySelector('.cc')?.textContent===c);
+  const q=el?.querySelector('.cq'); const antes=q?.innerHTML;
+  navigator.clipboard?.writeText(c).then(()=>{ if(q){ q.innerHTML=velho?'copiado<br>⚠ de outro dia':'✓ copiado'; q.style.color='var(--gr)'; setTimeout(()=>{q.innerHTML=antes;q.style.color='';},1400);} },()=>{});
+}
+
 function renderDash(){
   renderSalesHero();
+  renderCodigos();
   if(!CHANNELS.length){
     goTab('setup');
     return;
