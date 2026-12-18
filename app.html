@@ -1203,7 +1203,12 @@ select.tbl-inp{cursor:pointer}
                 <div style="font-size:12px;color:var(--t3)">Conecte pra puxar vendas do site · taxa de pagamento estimada + frete real</div>
               </div>
             </div>
-            <button class="btn btn-sm" id="nuvem-fin-btn" onclick="conectarNuvem()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%">Conectar Site</button>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <input class="tbl-inp" id="nuvem-store-id" inputmode="numeric" placeholder="ID da loja (número)" style="width:100%;padding:10px 12px;box-sizing:border-box">
+              <input class="tbl-inp" id="nuvem-token" type="password" autocomplete="off" placeholder="Token do aplicativo sob medida" style="width:100%;padding:10px 12px;box-sizing:border-box">
+              <button class="btn btn-sm" id="nuvem-fin-btn" onclick="conectarNuvemToken()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%">Conectar Site</button>
+              <div style="font-size:11px;color:var(--t3);line-height:1.45">Nuvemshop → Aplicativos → <b>Aplicativos sob medida</b>. O token fica guardado só no servidor do Precifica.</div>
+            </div>
             <button class="btn btn-sm" onclick="testarNuvemSales()" style="display:flex;align-items:center;gap:7px;justify-content:center;width:100%;margin-top:8px">Testar puxada (mês)</button>
             <div id="nuvem-fin-status" style="font-size:12px;color:var(--t3);margin-top:8px;text-align:center;line-height:1.5"></div>
             <textarea id="nuvem-dump" readonly style="display:none;width:100%;height:220px;margin-top:10px;font-size:10.5px;font-family:var(--mono,monospace);background:var(--sur2);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:8px;box-sizing:border-box"></textarea>
@@ -2248,6 +2253,26 @@ async function conectarNuvem(){
     if(st)st.textContent='Erro: ' + (e && e.message ? e.message : e);
     if(btn){ btn.disabled=false; btn.textContent='Conectar Site'; }
   }
+}
+async function conectarNuvemToken(){
+  const btn=document.getElementById('nuvem-fin-btn'), st=document.getElementById('nuvem-fin-status');
+  const store_id=(document.getElementById('nuvem-store-id').value||'').trim();
+  const access_token=(document.getElementById('nuvem-token').value||'').trim();
+  if(!store_id||!access_token){ st.textContent='Preencha o ID da loja e o token.'; return; }
+  btn.disabled=true; btn.textContent='Conectando...';
+  try{
+    const { data, error } = await SB.functions.invoke('nuvemshop-oauth', { body:{ action:'manual', store_id, access_token } });
+    if(error || !data?.ok){
+      const e=(data&&data.error)||(error&&error.message)||'erro';
+      const msg={token_invalido:'Token inválido — confira se copiou inteiro.',store_id_errado:'ID da loja não bate com esse token.',sem_login:'Faça login de novo.'}[e]||('Erro: '+e);
+      st.innerHTML=`<span style="color:var(--rd)">${msg}</span>`;
+    }else{
+      document.getElementById('nuvem-token').value='';
+      st.innerHTML=`<span style="color:var(--gr)">✓ Conectado: <b>${data.apelido||('loja '+data.store_id)}</b></span>`+(data.produtos_ok?'':'<br><span style="color:var(--am)">⚠ O token não tem permissão de Produtos — libere no app sob medida.</span>');
+      try{ finCacheBust && finCacheBust('site'); }catch(_){}
+    }
+  }catch(e){ st.textContent='Erro: '+(e?.message||e); }
+  btn.disabled=false; btn.textContent='Conectar Site';
 }
 async function testarNuvemSales(){
   const st = document.getElementById('nuvem-fin-status');
