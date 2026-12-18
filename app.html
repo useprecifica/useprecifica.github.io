@@ -344,6 +344,7 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 .ins-icon.ml{background:rgba(245,158,11,.12);color:#f59e0b}
 .ins-icon.sh{background:rgba(249,115,22,.12);color:#f97316}
 .ins-icon.se{background:rgba(156,163,175,.14);color:#cbd5e1}
+.ins-icon.si{background:rgba(139,92,246,.14);color:#a78bfa}
 
 /* ── PRIVACY MODE ── */
 .prv{transition:filter .2s var(--ease),opacity .2s var(--ease);border-radius:4px}
@@ -880,6 +881,7 @@ select.tbl-inp{cursor:pointer}
                 ↑ Importar planilha
                 <input type="file" accept=".xlsx,.xls" style="display:none" onchange="importSheinXlsx(event)">
               </label>
+              <button class="btn btn-sm" id="btn-import-site" style="display:none" onclick="importarSite()" title="Puxa os produtos publicados da Nuvemshop">↓ Importar do site</button>
               <button class="btn btn-sm" id="ch-expand-all" onclick="toggleAllChGrp()" style="display:none"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg><span>Expandir tudo</span></button>
               <button class="btn btn-p btn-sm" onclick="openListing()">+ Anúncio</button>
             </div>
@@ -1333,6 +1335,7 @@ select.tbl-inp{cursor:pointer}
         <option value="shein">Shein</option>
         <option value="amazon">Amazon</option>
         <option value="tiktok">TikTok Shop</option>
+        <option value="site">Site próprio (Nuvemshop)</option>
       </select>
     </div>
     <div style="display:flex;gap:8px;margin-top:4px">
@@ -1618,6 +1621,43 @@ select.tbl-inp{cursor:pointer}
       </div>
     </div>
 
+    <!-- SITE (Nuvemshop) FIELDS -->
+    <div id="lf-site-fields" style="display:none">
+      <div class="fg2" style="margin-bottom:10px">
+        <div class="field"><label>Status</label>
+          <select id="lf-site-status" class="tbl-inp" style="padding:9px 12px">
+            <option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="inativo">Inativo</option>
+          </select>
+        </div>
+        <div class="field"><label>Margem calculada no</label>
+          <select id="lf-site-modo" class="tbl-inp" style="padding:9px 12px" onchange="listingCalcLive()">
+            <option value="cartao">Cartão (pior caso)</option><option value="pix">Pix</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg2" style="margin-bottom:10px">
+        <div class="field"><label>Parcelas sem juros</label>
+          <select id="lf-site-parc" class="tbl-inp" style="padding:9px 12px" onchange="listingCalcLive()">
+            <option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="10">10x</option><option value="12">12x</option>
+          </select>
+        </div>
+        <div class="field"><label>Desconto no Pix (%)</label><input type="number" id="lf-site-pix" step=".5" value="5" oninput="listingCalcLive()"></div>
+      </div>
+      <div class="fg1" style="margin-bottom:10px">
+        <div style="font-size:11px;color:var(--t3);line-height:1.5;padding:8px 11px;background:var(--sur2);border-radius:var(--rs)">Nuvem Pago: cartão <b style="color:var(--t2)">4,69% + R$ 0,35</b> + juros das parcelas sem juros · Pix <b style="color:var(--t2)">0,99%</b>. Sem comissão de plataforma. O frete pago pelo cliente só passa pelo caixa.</div>
+      </div>
+      <div class="adv-toggle" id="lf-site-adv-toggle" onclick="toggleAdvanced('site')">
+        <span>Configurações avançadas</span>
+        <svg class="adv-chev" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="adv-body" id="lf-site-adv-body">
+        <div class="fg2" style="margin-bottom:10px">
+          <div class="field"><label>Frete grátis bancado (R$)</label><input type="number" id="lf-site-frete" step=".01" value="0" oninput="listingCalcLive()" placeholder="0 se o cliente paga"></div>
+          <div class="field"><label>Imposto (%)</label><input type="number" id="lf-site-imp" step=".1" oninput="listingCalcLive()"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- TAGS + OBS -->
     <div style="margin-bottom:14px">
       <div style="font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Tags</div>
@@ -1781,16 +1821,17 @@ const ICO_SH_PATH='<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
 const ICO_SE_PATH='<path d="M6 2h12l4 6-10 13L2 8z"/><path d="M2 8h20"/><path d="M12 2 8 8l4 13 4-13z"/>';
 const ICO_AZ_PATH='<path d="M3 15c2.5 2 5.5 3 9 3s6.5-1 9-3"/><path d="M18 17c.5-.8.8-1.8.5-2.5"/><path d="M7 10a5 5 0 0 1 10 0v3"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>';
 const ICO_TT_PATH='<path d="M9 12a4 4 0 1 0 4 4V4c.5 2 2 3.5 4 4"/>';
-function chColor(t){return t==='ml'?'#f59e0b':t==='shopee'?'#f97316':t==='shein'?'#9ca3af':t==='amazon'?'#ff9900':t==='tiktok'?'#25f4ee':'#f59e0b';}
-function chName(t){return t==='ml'?'Mercado Livre':t==='shopee'?'Shopee':t==='shein'?'Shein':t==='amazon'?'Amazon':t==='tiktok'?'TikTok Shop':'—';}
-function chIcoPath(t){return t==='ml'?ICO_ML_PATH:t==='shopee'?ICO_SH_PATH:t==='shein'?ICO_SE_PATH:t==='amazon'?ICO_AZ_PATH:t==='tiktok'?ICO_TT_PATH:ICO_ML_PATH;}
-function chIcoCls(t){return t==='ml'?'ml':t==='shopee'?'sh':t==='shein'?'se':t==='amazon'?'az':t==='tiktok'?'tt':'ml';}
+const ICO_SITE_PATH='<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>';
+function chColor(t){return t==='ml'?'#f59e0b':t==='shopee'?'#f97316':t==='shein'?'#9ca3af':t==='amazon'?'#ff9900':t==='tiktok'?'#25f4ee':t==='site'?'#8b5cf6':'#f59e0b';}
+function chName(t){return t==='ml'?'Mercado Livre':t==='shopee'?'Shopee':t==='shein'?'Shein':t==='amazon'?'Amazon':t==='tiktok'?'TikTok Shop':t==='site'?'Site':'—';}
+function chIcoPath(t){return t==='ml'?ICO_ML_PATH:t==='shopee'?ICO_SH_PATH:t==='shein'?ICO_SE_PATH:t==='amazon'?ICO_AZ_PATH:t==='tiktok'?ICO_TT_PATH:t==='site'?ICO_SITE_PATH:ICO_ML_PATH;}
+function chIcoCls(t){return t==='ml'?'ml':t==='shopee'?'sh':t==='shein'?'se':t==='amazon'?'az':t==='tiktok'?'tt':t==='site'?'si':'ml';}
 
 // Deduz a "loja" pelo nome do canal (remove prefixo do marketplace).
 // Ex: "ML IW" → "IW", "Shopee Nikko" → "Nikko". Sem padrão → nome inteiro.
 function lojaDe(nome){
   const n=String(nome||'').trim(), low=n.toLowerCase();
-  for(const p of ['mercado livre','mercadolivre','shopee','shein','amazon','tiktok','tik tok','ml']){
+  for(const p of ['mercado livre','mercadolivre','shopee','shein','amazon','tiktok','tik tok','site','loja','ml']){
     if(low.startsWith(p+' '))return n.slice(p.length).trim();
   }
   return n;
@@ -1964,7 +2005,35 @@ function calcTiktok(a){
   return{pv,comissao,comPct,fixo:taxaFixa,frete:0,freteGratis,afiliado,afilPct,ajml:0,outros:afiliado,desconto:0,descPct:0,descMax:0,valorPlataforma,antecip:0,antPct:0,imposto,impPct,liquido,custo,lucro,margem,_fg:freteGratis,_fixa:taxaFixa,_afil:afiliado,_participaFG:participaFG};
 }
 
+// Site próprio (Nuvemshop + Nuvem Pago): sem comissão; custo de venda = taxa de pagamento.
+// Campos reaproveitados: com = parcelas sem juros (padrão 4) · tipo = 'cartao' | 'pix' (base da margem)
+// desc_pct = desconto no Pix (padrão 5%) · frete = frete grátis bancado pela loja (R$) · imp = imposto.
+const NUVEM_JUROS={1:0,2:5.88,3:7.26,4:8.51,5:9.78,6:11.05,7:12.27,8:13.49,9:14.71,10:15.93,11:17.15,12:18.37};
+function calcSite(a){
+  const base=a.preco_d>0?a.preco_d:a.preco;
+  const custo=a.custo||0, impPct=a.imp??10, frete=a.frete||0;
+  const parc=Math.min(12,Math.max(1,Math.round(a.com||4)));
+  const jurosPct=NUVEM_JUROS[parc]||0;
+  const pixPct=a.desc_pct??5;
+  const cenario=(modo)=>{
+    if(modo==='pix'){
+      const desconto=base*pixPct/100, pv=base-desconto, taxa=pv*0.0099;
+      const imposto=pv*impPct/100, valorPlataforma=pv-taxa-frete, liquido=valorPlataforma-imposto, lucro=liquido-custo;
+      return{pv,desconto,taxa,taxaPct:0.99,imposto,valorPlataforma,liquido,lucro,margem:pv>0?lucro/pv*100:0};
+    }
+    const pv=base, taxa=pv*(4.69+jurosPct)/100+0.35;
+    const imposto=pv*impPct/100, valorPlataforma=pv-taxa-frete, liquido=valorPlataforma-imposto, lucro=liquido-custo;
+    return{pv,desconto:0,taxa,taxaPct:4.69+jurosPct,imposto,valorPlataforma,liquido,lucro,margem:pv>0?lucro/pv*100:0};
+  };
+  const modo=a.tipo==='pix'?'pix':'cartao';
+  const r=cenario(modo), alt=cenario(modo==='pix'?'cartao':'pix');
+  return{pv:r.pv,comissao:r.taxa,comPct:+r.taxaPct.toFixed(2),fixo:0,frete,ajml:0,outros:0,desconto:r.desconto,descPct:modo==='pix'?pixPct:0,descMax:0,
+    valorPlataforma:r.valorPlataforma,antecip:0,antPct:0,imposto:r.imposto,impPct,liquido:r.liquido,custo,lucro:r.lucro,margem:r.margem,
+    _site:{modo,parc,jurosPct,pixPct,base,alt}};
+}
+
 function calcListing(a,chType){
+  if(chType==='site')return calcSite(a);
   if(chType==='shopee')return calcSH(a);
   if(chType==='shein')return calcShein(a);
   if(chType==='amazon')return calcAmazon(a);
@@ -3230,6 +3299,8 @@ async function renderChannel(){
   // Botão "Importar planilha" só aparece em canais Shein
   const btnImp=document.getElementById('btn-import-shein');
   if(btnImp)btnImp.style.display=ch.type==='shein'?'':'none';
+  const btnSite=document.getElementById('btn-import-site');
+  if(btnSite)btnSite.style.display=ch.type==='site'?'':'none';
 
   // Busca TODOS os anúncios do canal — os trancados vêm com os campos
   // financeiros nulos (mascarados no banco, não só escondidos no front).
@@ -3805,12 +3876,13 @@ function openListing(id){
   if(!ch)return;
 
   const chType=ch.type;                 // 'ml' | 'shopee' | 'shein' | 'amazon' | 'tiktok'
-  const advKey=chType==='ml'?'ml':chType==='shopee'?'sh':chType==='shein'?'shein':chType==='amazon'?'amazon':'tiktok';   // sufixo dos ids dos blocos
+  const advKey=chType==='ml'?'ml':chType==='shopee'?'sh':chType==='shein'?'shein':chType==='amazon'?'amazon':chType==='site'?'site':'tiktok';   // sufixo dos ids dos blocos
   document.getElementById('lf-ml-fields').style.display=chType==='ml'?'':'none';
   document.getElementById('lf-sh-fields').style.display=chType==='shopee'?'':'none';
   document.getElementById('lf-shein-fields').style.display=chType==='shein'?'':'none';
   document.getElementById('lf-amazon-fields').style.display=chType==='amazon'?'':'none';
   document.getElementById('lf-tiktok-fields').style.display=chType==='tiktok'?'':'none';
+  document.getElementById('lf-site-fields').style.display=chType==='site'?'':'none';
   document.getElementById('modal-listing-title').textContent=id?'Editar anúncio':'Novo anúncio';
   document.getElementById('btn-del-listing').style.display=id?'':'none';
   document.getElementById('listing-result').style.display='none';
@@ -3838,6 +3910,9 @@ function openListing(id){
       document.getElementById('lf-amazon-parcela').checked=(l.ant||0)>0;
       g('lf-amazon-com',l.com||15);g('lf-amazon-frete',l.frete||0);g('lf-amazon-imp',l.imp||10);g('lf-amazon-status',l.status||'ativo');
       toggleAmMovel();
+    } else if(chType==='site'){
+      g('lf-site-status',l.status||'ativo');g('lf-site-modo',l.tipo==='pix'?'pix':'cartao');g('lf-site-parc',l.com||4);
+      g('lf-site-pix',l.desc_pct??5);g('lf-site-frete',l.frete||0);g('lf-site-imp',l.imp??10);
     } else { // tiktok
       document.getElementById('lf-tiktok-fg').checked=(l.ant??1)>0; // frete grátis via 'ant'
       g('lf-tiktok-afil',l.outros||0);g('lf-tiktok-imp',l.imp||10);g('lf-tiktok-status',l.status||'ativo');
@@ -3860,6 +3935,7 @@ function openListing(id){
       g('lf-amazon-com',15);g('lf-amazon-frete',0);g('lf-amazon-imp',10);g('lf-amazon-status','ativo');
       toggleAmMovel();
     }
+    else if(chType==='site'){g('lf-site-status','ativo');g('lf-site-modo','cartao');g('lf-site-parc',4);g('lf-site-pix',5);g('lf-site-frete',0);g('lf-site-imp',10);}
     else{ // tiktok
       document.getElementById('lf-tiktok-fg').checked=true; // Higor participa do frete grátis
       g('lf-tiktok-afil',9.5);g('lf-tiktok-imp',10);g('lf-tiktok-status','ativo');
@@ -3867,7 +3943,7 @@ function openListing(id){
     renderTagBtns({full:false,oferta:false,pub:false});
     populateProdutoDropdown('');
     // Novo anúncio: fecha bloco avançado
-    ['ml','sh','shein','amazon','tiktok'].forEach(c=>{
+    ['ml','sh','shein','amazon','tiktok','site'].forEach(c=>{
       document.getElementById(`lf-${c}-adv-body`)?.classList.remove('open');
       document.getElementById(`lf-${c}-adv-toggle`)?.classList.remove('open');
     });
@@ -3934,6 +4010,10 @@ function getListingForm(){
     return{...base,status:s('lf-amazon-status'),
       com:n('lf-amazon-com'),frete:n('lf-amazon-frete'),imp:n('lf-amazon-imp'),
       ant:parcelaOn?1:0, tipo:isMovel?'movel':'classico'};
+  } else if(chType==='site'){ // site — com=parcelas, tipo=cartao|pix, desc_pct=desconto Pix, frete=frete grátis bancado
+    return{...base,status:s('lf-site-status'),
+      com:n('lf-site-parc')||4, tipo:s('lf-site-modo')||'cartao', desc_pct:n('lf-site-pix'),
+      frete:n('lf-site-frete'), imp:n('lf-site-imp'), ant:0, desc_max:0};
   } else { // tiktok — reaproveita: ant=1 (frete grátis on), outros=% afiliado
     const fgOn=document.getElementById('lf-tiktok-fg')?.checked;
     return{...base,status:s('lf-tiktok-status'),
@@ -4113,6 +4193,26 @@ function renderBreakdownDetail(r,chType){
   if(!div)return;
   const isML=chType==='ml', isSH=chType==='shopee', isShein=chType==='shein', isAmazon=chType==='amazon', isTiktok=chType==='tiktok';
   let rows=`<div class="bd-row"><span class="l">Preço de venda</span><span class="v">${fmt(r.pv)}</span></div>`;
+
+  if(chType==='site' && r._site){
+    const S=r._site;
+    if(S.modo==='pix'){
+      rows=`<div class="bd-row"><span class="l">Preço no site</span><span class="v">${fmt(S.base)}</span></div>`;
+      rows+=`<div class="bd-row"><span class="l">Desconto Pix (${S.pixPct}%)</span><span class="v bd-neg">−${fmt(r.desconto)}</span></div>`;
+      rows+=`<div class="bd-row"><span class="l">Taxa Pix (0,99%)</span><span class="v bd-neg">−${fmt(r.comissao)}</span></div>`;
+    }else{
+      rows+=`<div class="bd-row"><span class="l">Taxa cartão ${S.parc>1?S.parc+'x sem juros':'à vista'} (${r.comPct.toFixed(2).replace('.',',')}% + R$0,35)</span><span class="v bd-neg">−${fmt(r.comissao)}</span></div>`;
+    }
+    if(r.frete)rows+=`<div class="bd-row"><span class="l">Frete grátis bancado</span><span class="v bd-neg">−${fmt(r.frete)}</span></div>`;
+    rows+=`<div class="bd-row bd-total"><span class="l">Valor recebido</span><span class="v">${fmt(r.valorPlataforma)}</span></div>`;
+    rows+=`<div class="bd-row"><span class="l">Imposto (${r.impPct}%)</span><span class="v bd-neg">−${fmt(r.imposto)}</span></div>`;
+    rows+=`<div class="bd-row bd-total"><span class="l">Líquido total</span><span class="v">${fmt(r.liquido)}</span></div>`;
+    rows+=`<div class="bd-row"><span class="l">Custo do produto</span><span class="v bd-neg">−${fmt(r.custo)}</span></div>`;
+    rows+=`<div class="bd-row bd-total"><span class="l">Lucro</span><span class="v" style="color:${r.lucro>=0?'var(--gr)':'var(--rd)'}">${fmt(r.lucro)}</span></div>`;
+    rows+=`<div class="bd-row" style="opacity:.75"><span class="l">No ${S.modo==='pix'?'cartão '+S.parc+'x':'Pix (−'+S.pixPct+'%)'}: lucro ${fmt(S.alt.lucro)} · margem ${S.alt.margem.toFixed(1)}%</span><span class="v"></span></div>`;
+    div.innerHTML=rows;
+    return;
+  }
 
   if(isTiktok){
     rows+=`<div class="bd-row"><span class="l">Comissão (${r.comPct}%)</span><span class="v bd-neg">−${fmt(r.comissao)}</span></div>`;
@@ -4701,6 +4801,55 @@ async function importSheinXlsx(event){
     console.error('importSheinXlsx error:',e);
     setSyncStatus('err');
     alert('Erro ao importar a planilha: '+(e.message||e));
+  }
+}
+
+// ── Importar produtos do site (Nuvemshop) pro canal Site ──
+async function importarSite(){
+  const ch=CHANNELS.find(c=>c.id===_activeCh);
+  if(!ch||ch.type!=='site')return;
+  const btn=document.getElementById('btn-import-site');
+  const txtOrig=btn?.textContent;
+  try{
+    if(btn){btn.disabled=true;btn.textContent='Buscando no site...';}
+    const r0=await SB.functions.invoke('nuvemshop-items',{body:{}});
+    const lojas=r0.data?.lojas||[];
+    if(!lojas.length){alert('Nenhuma loja Nuvemshop conectada. Conecte em Configurações → Site (Nuvemshop).');return;}
+    const loja=lojas[0];
+    const r=await SB.functions.invoke('nuvemshop-items',{body:{store_id:loja.store_id}});
+    if(r.error||r.data?.error)throw new Error(r.data?.dica||r.data?.mensagem||r.data?.error||r.error?.message);
+    const itens=r.data.itens||[];
+    const existentes=new Set(LISTINGS.filter(l=>l.channel_id===ch.id).map(l=>String(l.cod)));
+    let novos=itens.filter(p=>!existentes.has(String(p.cod)));
+    const dup=itens.length-novos.length;
+    if(!novos.length){alert(`Os ${itens.length} produtos publicados no site já estão neste canal. Nada novo.`);return;}
+    if(!isPro()){
+      const vagas=PLAN_LIMITS.anunciosPorCanal-LISTINGS.filter(l=>l.channel_id===ch.id).length;
+      if(vagas<=0){openUpgradeModal('Limite de anúncios atingido',`No plano Free você pode ter até ${PLAN_LIMITS.anunciosPorCanal} anúncios por canal.`);return;}
+      if(novos.length>vagas)novos=novos.slice(0,vagas);
+    }
+    if(!confirm(`Importar ${novos.length} produto${novos.length!==1?'s':''} do site "${loja.apelido||'Nuvemshop'}" para o canal "${ch.name}"?${dup?`\n(${dup} já existiam e serão ignorados)`:''}`))return;
+    let batchId=null;
+    try{
+      const{data:batch}=await SB.from('import_batches').insert({user_id:USER.id,channel_id:ch.id,channel_name:ch.name,source:'nuvemshop_api',created_count:novos.length,status:'active'}).select().single();
+      if(batch){batchId=batch.id;IMPORT_BATCHES.unshift(batch);}
+    }catch(_){}
+    const toInsert=novos.map(p=>({
+      user_id:USER.id,channel_id:ch.id,cod:String(p.cod),nome:p.nome,
+      preco:p.preco||0,preco_d:p.preco_promo||0,custo:p.custo||0,
+      com:4,tipo:'cartao',desc_pct:5,desc_max:0,frete:0,ant:0,imp:10,status:'ativo',
+      obs:p.sku?`SKU ${p.sku}`:'',tag_oferta:!!p.preco_promo,import_batch_id:batchId
+    }));
+    const{data:inserted,error}=await SB.from('listings').insert(toInsert).select();
+    if(error)throw error;
+    LISTINGS.push(...(inserted||[]));
+    renderChannel();renderSidebar();renderDash();updateConfig();
+    const semCusto=toInsert.filter(x=>!x.custo).length;
+    alert(`Pronto! ${inserted.length} produto${inserted.length!==1?'s':''} importado${inserted.length!==1?'s':''}.${semCusto?`\n\n${semCusto} vieram sem custo — preencha pra ver a margem real.`:''}`);
+  }catch(e){
+    alert('Erro ao importar do site: '+(e.message||e));
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=txtOrig||'↓ Importar do site';}
   }
 }
 
