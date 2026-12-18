@@ -1644,8 +1644,8 @@ select.tbl-inp{cursor:pointer}
         <div class="field"><label>Desconto no Pix (%)</label><input type="number" id="lf-site-pix" step=".5" value="5" oninput="listingCalcLive()"></div>
       </div>
       <div class="fg2" style="margin-bottom:10px">
-        <div class="field"><label>Tráfego pago (% do preço)</label><input type="number" id="lf-site-traf" step=".5" value="16" oninput="listingCalcLive()" placeholder="ex.: 16 = ROAS 6,25"></div>
-        <div class="field"><label>&nbsp;</label><div id="lf-site-roas" style="font-size:12px;color:var(--t3);padding:10px 2px">≈ ROAS 6,3x</div></div>
+        <div class="field"><label>Tráfego pago (% do preço)</label><input type="number" id="lf-site-traf" step=".5" value="19" oninput="listingCalcLive()" placeholder="ex.: 19 = ROAS 5,3"></div>
+        <div class="field"><label>&nbsp;</label><div id="lf-site-roas" style="font-size:12px;color:var(--t3);padding:10px 2px">≈ ROAS 5,3x</div></div>
       </div>
       <div class="fg1" style="margin-bottom:10px">
         <div style="font-size:11px;color:var(--t3);line-height:1.5;padding:8px 11px;background:var(--sur2);border-radius:var(--rs)">Nuvem Pago: cartão <b style="color:var(--t2)">4,69% + R$ 0,35</b> + juros das parcelas sem juros · Pix <b style="color:var(--t2)">0,99%</b>. Sem comissão de plataforma. O frete pago pelo cliente só passa pelo caixa.</div>
@@ -3940,7 +3940,7 @@ function openListing(id){
       g('lf-amazon-com',15);g('lf-amazon-frete',0);g('lf-amazon-imp',10);g('lf-amazon-status','ativo');
       toggleAmMovel();
     }
-    else if(chType==='site'){g('lf-site-status','ativo');g('lf-site-modo','cartao');g('lf-site-parc',4);g('lf-site-pix',5);g('lf-site-frete',0);g('lf-site-imp',10);g('lf-site-traf',16);}
+    else if(chType==='site'){g('lf-site-status','ativo');g('lf-site-modo','cartao');g('lf-site-parc',4);g('lf-site-pix',5);g('lf-site-frete',0);g('lf-site-imp',10);g('lf-site-traf',19);}
     else{ // tiktok
       document.getElementById('lf-tiktok-fg').checked=true; // Higor participa do frete grátis
       g('lf-tiktok-afil',9.5);g('lf-tiktok-imp',10);g('lf-tiktok-status','ativo');
@@ -4844,7 +4844,7 @@ async function importarSite(){
     const toInsert=novos.map(p=>({
       user_id:USER.id,channel_id:ch.id,cod:String(p.cod),nome:p.nome,
       preco:p.preco||0,preco_d:p.preco_promo||0,custo:p.custo||0,
-      com:4,tipo:'cartao',desc_pct:5,desc_max:0,frete:0,ant:0,imp:10,outros:16,status:'ativo',
+      com:4,tipo:'cartao',desc_pct:5,desc_max:0,frete:0,ant:0,imp:10,outros:19,status:'ativo',
       obs:p.sku?`SKU ${p.sku}`:'',tag_oferta:!!p.preco_promo,import_batch_id:batchId
     }));
     const{data:inserted,error}=await SB.from('listings').insert(toInsert).select();
