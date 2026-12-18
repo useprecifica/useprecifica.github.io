@@ -1643,6 +1643,10 @@ select.tbl-inp{cursor:pointer}
         </div>
         <div class="field"><label>Desconto no Pix (%)</label><input type="number" id="lf-site-pix" step=".5" value="5" oninput="listingCalcLive()"></div>
       </div>
+      <div class="fg2" style="margin-bottom:10px">
+        <div class="field"><label>Tráfego pago (% do preço)</label><input type="number" id="lf-site-traf" step=".5" value="16" oninput="listingCalcLive()" placeholder="ex.: 16 = ROAS 6,25"></div>
+        <div class="field"><label>&nbsp;</label><div id="lf-site-roas" style="font-size:12px;color:var(--t3);padding:10px 2px">≈ ROAS 6,3x</div></div>
+      </div>
       <div class="fg1" style="margin-bottom:10px">
         <div style="font-size:11px;color:var(--t3);line-height:1.5;padding:8px 11px;background:var(--sur2);border-radius:var(--rs)">Nuvem Pago: cartão <b style="color:var(--t2)">4,69% + R$ 0,35</b> + juros das parcelas sem juros · Pix <b style="color:var(--t2)">0,99%</b>. Sem comissão de plataforma. O frete pago pelo cliente só passa pelo caixa.</div>
       </div>
@@ -2015,21 +2019,22 @@ function calcSite(a){
   const parc=Math.min(12,Math.max(1,Math.round(a.com||4)));
   const jurosPct=NUVEM_JUROS[parc]||0;
   const pixPct=a.desc_pct??5;
+  const trafPct=a.outros||0;   // % do preço gasto em tráfego pago (Meta/Google)
   const cenario=(modo)=>{
     if(modo==='pix'){
-      const desconto=base*pixPct/100, pv=base-desconto, taxa=pv*0.0099;
-      const imposto=pv*impPct/100, valorPlataforma=pv-taxa-frete, liquido=valorPlataforma-imposto, lucro=liquido-custo;
-      return{pv,desconto,taxa,taxaPct:0.99,imposto,valorPlataforma,liquido,lucro,margem:pv>0?lucro/pv*100:0};
+      const desconto=base*pixPct/100, pv=base-desconto, taxa=pv*0.0099, trafego=pv*trafPct/100;
+      const imposto=pv*impPct/100, valorPlataforma=pv-taxa-frete, liquido=valorPlataforma-imposto-trafego, lucro=liquido-custo;
+      return{pv,desconto,taxa,taxaPct:0.99,trafego,imposto,valorPlataforma,liquido,lucro,margem:pv>0?lucro/pv*100:0};
     }
-    const pv=base, taxa=pv*(4.69+jurosPct)/100+0.35;
-    const imposto=pv*impPct/100, valorPlataforma=pv-taxa-frete, liquido=valorPlataforma-imposto, lucro=liquido-custo;
-    return{pv,desconto:0,taxa,taxaPct:4.69+jurosPct,imposto,valorPlataforma,liquido,lucro,margem:pv>0?lucro/pv*100:0};
+    const pv=base, taxa=pv*(4.69+jurosPct)/100+0.35, trafego=pv*trafPct/100;
+    const imposto=pv*impPct/100, valorPlataforma=pv-taxa-frete, liquido=valorPlataforma-imposto-trafego, lucro=liquido-custo;
+    return{pv,desconto:0,taxa,taxaPct:4.69+jurosPct,trafego,imposto,valorPlataforma,liquido,lucro,margem:pv>0?lucro/pv*100:0};
   };
   const modo=a.tipo==='pix'?'pix':'cartao';
   const r=cenario(modo), alt=cenario(modo==='pix'?'cartao':'pix');
-  return{pv:r.pv,comissao:r.taxa,comPct:+r.taxaPct.toFixed(2),fixo:0,frete,ajml:0,outros:0,desconto:r.desconto,descPct:modo==='pix'?pixPct:0,descMax:0,
+  return{pv:r.pv,comissao:r.taxa,comPct:+r.taxaPct.toFixed(2),fixo:0,frete,ajml:0,outros:r.trafego,desconto:r.desconto,descPct:modo==='pix'?pixPct:0,descMax:0,
     valorPlataforma:r.valorPlataforma,antecip:0,antPct:0,imposto:r.imposto,impPct,liquido:r.liquido,custo,lucro:r.lucro,margem:r.margem,
-    _site:{modo,parc,jurosPct,pixPct,base,alt}};
+    _site:{modo,parc,jurosPct,pixPct,trafPct,trafego:r.trafego,base,alt}};
 }
 
 function calcListing(a,chType){
@@ -3912,7 +3917,7 @@ function openListing(id){
       toggleAmMovel();
     } else if(chType==='site'){
       g('lf-site-status',l.status||'ativo');g('lf-site-modo',l.tipo==='pix'?'pix':'cartao');g('lf-site-parc',l.com||4);
-      g('lf-site-pix',l.desc_pct??5);g('lf-site-frete',l.frete||0);g('lf-site-imp',l.imp??10);
+      g('lf-site-pix',l.desc_pct??5);g('lf-site-frete',l.frete||0);g('lf-site-imp',l.imp??10);g('lf-site-traf',l.outros??0);
     } else { // tiktok
       document.getElementById('lf-tiktok-fg').checked=(l.ant??1)>0; // frete grátis via 'ant'
       g('lf-tiktok-afil',l.outros||0);g('lf-tiktok-imp',l.imp||10);g('lf-tiktok-status',l.status||'ativo');
@@ -3935,7 +3940,7 @@ function openListing(id){
       g('lf-amazon-com',15);g('lf-amazon-frete',0);g('lf-amazon-imp',10);g('lf-amazon-status','ativo');
       toggleAmMovel();
     }
-    else if(chType==='site'){g('lf-site-status','ativo');g('lf-site-modo','cartao');g('lf-site-parc',4);g('lf-site-pix',5);g('lf-site-frete',0);g('lf-site-imp',10);}
+    else if(chType==='site'){g('lf-site-status','ativo');g('lf-site-modo','cartao');g('lf-site-parc',4);g('lf-site-pix',5);g('lf-site-frete',0);g('lf-site-imp',10);g('lf-site-traf',16);}
     else{ // tiktok
       document.getElementById('lf-tiktok-fg').checked=true; // Higor participa do frete grátis
       g('lf-tiktok-afil',9.5);g('lf-tiktok-imp',10);g('lf-tiktok-status','ativo');
@@ -4013,7 +4018,7 @@ function getListingForm(){
   } else if(chType==='site'){ // site — com=parcelas, tipo=cartao|pix, desc_pct=desconto Pix, frete=frete grátis bancado
     return{...base,status:s('lf-site-status'),
       com:n('lf-site-parc')||4, tipo:s('lf-site-modo')||'cartao', desc_pct:n('lf-site-pix'),
-      frete:n('lf-site-frete'), imp:n('lf-site-imp'), ant:0, desc_max:0};
+      frete:n('lf-site-frete'), imp:n('lf-site-imp'), outros:n('lf-site-traf'), ant:0, desc_max:0};
   } else { // tiktok — reaproveita: ant=1 (frete grátis on), outros=% afiliado
     const fgOn=document.getElementById('lf-tiktok-fg')?.checked;
     return{...base,status:s('lf-tiktok-status'),
@@ -4169,6 +4174,7 @@ function listingAutoFill(){
 function listingCalcLive(){
   const ch=CHANNELS.find(c=>c.id===_activeCh);
   if(!ch)return;
+  if(ch.type==='site'){const t=parseFloat(document.getElementById('lf-site-traf')?.value)||0;const el=document.getElementById('lf-site-roas');if(el)el.textContent=t>0?`≈ ROAS ${(100/t).toFixed(1).replace('.',',')}x`:'sem tráfego pago';}
   const f=getListingForm();
   if(!f.preco&&!f.custo)return;
   const r=calcListing(f,ch.type);
@@ -4206,6 +4212,7 @@ function renderBreakdownDetail(r,chType){
     if(r.frete)rows+=`<div class="bd-row"><span class="l">Frete grátis bancado</span><span class="v bd-neg">−${fmt(r.frete)}</span></div>`;
     rows+=`<div class="bd-row bd-total"><span class="l">Valor recebido</span><span class="v">${fmt(r.valorPlataforma)}</span></div>`;
     rows+=`<div class="bd-row"><span class="l">Imposto (${r.impPct}%)</span><span class="v bd-neg">−${fmt(r.imposto)}</span></div>`;
+    if(S.trafego)rows+=`<div class="bd-row"><span class="l">Tráfego pago (${S.trafPct}%)</span><span class="v bd-neg">−${fmt(S.trafego)}</span></div>`;
     rows+=`<div class="bd-row bd-total"><span class="l">Líquido total</span><span class="v">${fmt(r.liquido)}</span></div>`;
     rows+=`<div class="bd-row"><span class="l">Custo do produto</span><span class="v bd-neg">−${fmt(r.custo)}</span></div>`;
     rows+=`<div class="bd-row bd-total"><span class="l">Lucro</span><span class="v" style="color:${r.lucro>=0?'var(--gr)':'var(--rd)'}">${fmt(r.lucro)}</span></div>`;
@@ -4837,7 +4844,7 @@ async function importarSite(){
     const toInsert=novos.map(p=>({
       user_id:USER.id,channel_id:ch.id,cod:String(p.cod),nome:p.nome,
       preco:p.preco||0,preco_d:p.preco_promo||0,custo:p.custo||0,
-      com:4,tipo:'cartao',desc_pct:5,desc_max:0,frete:0,ant:0,imp:10,status:'ativo',
+      com:4,tipo:'cartao',desc_pct:5,desc_max:0,frete:0,ant:0,imp:10,outros:16,status:'ativo',
       obs:p.sku?`SKU ${p.sku}`:'',tag_oferta:!!p.preco_promo,import_batch_id:batchId
     }));
     const{data:inserted,error}=await SB.from('listings').insert(toInsert).select();
