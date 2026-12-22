@@ -219,6 +219,37 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
 .sim-img-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
 .sim-img-lightbox img{max-width:90vw;max-height:90vh;border-radius:10px}
 .dash-lojas{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.pd-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.pd-s{background:var(--sur);border:1px solid var(--bd);border-radius:var(--rs2);padding:12px 14px;cursor:pointer;transition:border-color .15s}
+.pd-s:hover{border-color:var(--pu)}
+.pd-s .k{font-size:11px;font-weight:800;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
+.pd-s .v{font-size:26px;font-weight:800;letter-spacing:-1px;color:var(--t)}
+.pd-s .d{font-size:11.5px;color:var(--t3);font-weight:600}
+.pd-s.late{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3)}.pd-s.late .v,.pd-s.late .k{color:var(--rd)}
+.pd-day{background:var(--sur);border:1px solid var(--bd);border-radius:var(--rs2);margin-bottom:14px;overflow:hidden}
+.pd-dh{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.pd-dh b{font-size:14.5px;font-weight:800}
+.pd-pill{font-size:12px;font-weight:800;padding:3px 9px;border-radius:20px;background:rgba(139,92,246,.14);color:var(--pu)}
+.pd-pill.r{background:rgba(239,68,68,.12);color:var(--rd)}
+.pd-note{margin-left:auto;font-size:11.5px;color:var(--am);font-weight:700;background:rgba(245,158,11,.12);padding:4px 9px;border-radius:8px}
+.pd-row{display:flex;align-items:center;gap:13px;padding:12px 16px;border-bottom:1px solid var(--bd);cursor:pointer}
+.pd-row:hover{background:var(--sur2)}
+.pd-q{width:42px;height:42px;border-radius:12px;background:rgba(139,92,246,.14);color:var(--pu);font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pd-day.late .pd-q{background:rgba(239,68,68,.12);color:var(--rd)}
+.pd-nm{font-size:14.5px;font-weight:800;color:var(--t)}
+.pd-nm .warn{font-size:10.5px;font-weight:800;color:var(--am);background:rgba(245,158,11,.12);padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:2px}
+.pd-vars{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.pd-var{font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;background:var(--sur2);color:var(--t2)}
+.pd-var i{font-style:normal;color:var(--pu);font-weight:800;margin-left:4px}
+.pd-ch{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.pd-c{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;white-space:nowrap;background:var(--sur2);color:var(--t2)}
+.pd-exp{display:none;background:var(--sur2);padding:6px 16px 10px 71px;border-bottom:1px solid var(--bd)}
+.pd-exp.open{display:block}
+.pd-o{display:flex;gap:12px;font-size:12px;padding:5px 0;color:var(--t2);border-bottom:1px dashed var(--bd);flex-wrap:wrap}
+.pd-o:last-child{border:0}.pd-o .id{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--t3)}.pd-o .lim{margin-left:auto;color:var(--t3)}
+.pd-foot{font-size:12px;color:var(--t3);margin-top:4px;line-height:1.6}
+@media(max-width:700px){.pd-sum{gap:6px}.pd-s{padding:9px 9px}.pd-s .v{font-size:20px}.pd-s .d{display:none}.pd-ch{display:none}.pd-exp{padding-left:16px}}
+@media print{.sidebar,.mob-nav,.topbar,#p-producao .ph button,.pd-sum{display:none!important}.pd-exp{display:none!important}}
 .cod-card{background:var(--sur);border:1px solid var(--bd);border-radius:var(--rs2);padding:14px 16px;margin-bottom:16px}
 .cod-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px}
 .cod-head button{margin-left:auto;background:none;border:none;color:var(--t3);cursor:pointer;font-size:14px}
@@ -777,6 +808,10 @@ select.tbl-inp{cursor:pointer}
         <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
         Relatório
       </button>
+      <button class="ni" data-tab="producao" onclick="goTab('producao')">
+        <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        Produção
+      </button>
       <button class="ni" data-tab="financeiro" onclick="goTab('financeiro')">
         <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
         Financeiro
@@ -900,6 +935,17 @@ select.tbl-inp{cursor:pointer}
         </div>
 
         <!-- TAGS -->
+        <div id="p-producao" style="display:none">
+          <div class="ph">
+            <div class="ph-left"><div class="ph-title">Produção</div><div class="ph-sub" id="prod-sub">Pedidos a despachar · ML e Shopee</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-sm" onclick="renderProducao(true)">↻ Atualizar</button>
+              <button class="btn btn-sm" onclick="imprimirProducao()">Imprimir</button>
+              <button class="btn btn-sm" style="background:#22c55e;border-color:#22c55e;color:#fff" onclick="whatsProducao()">WhatsApp</button>
+            </div>
+          </div>
+          <div id="prod-content"></div>
+        </div>
         <div id="p-tags" style="display:none">
           <div class="ph"><div class="ph-left"><div class="ph-title">Tags & Full</div><div class="ph-sub" id="tags-sub"></div></div></div>
           <div id="p-tags-content"></div>
@@ -1294,6 +1340,10 @@ select.tbl-inp{cursor:pointer}
     <button class="drawer-item" data-tab="relatorio" onclick="closeDrawers();goTab('relatorio')">
       <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
       <div class="drawer-item-text"><strong>Relatório</strong><span>Vendas do Bling por canal</span></div>
+    </button>
+    <button class="drawer-item" data-tab="producao" onclick="closeDrawers();goTab('producao')">
+      <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+      <div class="drawer-item-text"><strong>Produção</strong><span>O que despachar hoje, amanhã e depois</span></div>
     </button>
     <button class="drawer-item" data-tab="financeiro" onclick="closeDrawers();goTab('financeiro')">
       <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -2944,7 +2994,7 @@ function goTab(tab,chId){
   document.querySelectorAll('[data-tab]').forEach(el=>{
     el.classList.toggle('active',el.dataset.tab===tab);
   });
-  const pages=['dash','canais','relatorio','financeiro','channel','tags','insights','custos','sim','config','setup'];
+  const pages=['dash','canais','relatorio','financeiro','producao','channel','tags','insights','custos','sim','config','setup'];
   pages.forEach(p=>{
     const el=document.getElementById('p-'+p);
     if(el)el.style.display='none';
@@ -2960,6 +3010,7 @@ function goTab(tab,chId){
   else if(tab==='canais')renderCanaisHub();
   else if(tab==='relatorio')renderRelatorio();
   else if(tab==='financeiro')renderFinanceiro();
+  else if(tab==='producao')renderProducao();
   else if(tab==='channel'){_activeCh=chId||_activeCh;renderChannel();}
   else if(tab==='tags')renderTags();
   else if(tab==='insights')renderInsights();
@@ -3168,6 +3219,84 @@ function renderCanaisHub(){
 // ══════════════════════════════════════════════
 // RENDER DASH
 // ══════════════════════════════════════════════
+// ══════════════ PRODUÇÃO (pedidos a despachar, ML + Shopee) ══════════════
+let _prodData=null, _prodAt=0;
+function prodRotulo(k,data){
+  if(k==='atrasado')return'⚠ Atrasados';
+  if(k==='depois')return'Depois';
+  if(k==='sem_data')return'Sem data';
+  const d=new Date(k+'T12:00:00');
+  const ds=d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');
+  if(k===data.dias[0])return'Hoje · '+ds;
+  if(k===data.dias[1])return'Amanhã · '+ds;
+  return ds.charAt(0).toUpperCase()+ds.slice(1);
+}
+async function renderProducao(force){
+  const box=document.getElementById('prod-content'); if(!box)return;
+  if(!force && _prodData && Date.now()-_prodAt<5*60*1000){ desenharProducao(); return; }
+  box.innerHTML='<div style="padding:40px;text-align:center;color:var(--t3)">Buscando pedidos no ML e na Shopee…</div>';
+  try{
+    const{data,error}=await SB.functions.invoke('producao',{body:{}});
+    if(error||data?.error)throw new Error(data?.mensagem||data?.error||error?.message);
+    _prodData=data;_prodAt=Date.now();
+    desenharProducao();
+  }catch(e){
+    box.innerHTML=`<div style="padding:30px;text-align:center;color:var(--rd)">Erro ao buscar pedidos: ${e.message||e}</div>`;
+  }
+}
+function desenharProducao(){
+  const d=_prodData, box=document.getElementById('prod-content'); if(!d||!box)return;
+  const hr=new Date(d.gerado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('prod-sub').textContent=`Pedidos a despachar · ${d.contas.join(', ')||'nenhuma conta'} · atualizado ${hr}`;
+  const G={}; d.grupos.forEach(g=>G[g.chave]=g);
+  const card=(k,lbl,late)=>{const g=G[k];return `<div class="pd-s ${late?'late':''}" onclick="document.getElementById('pd-${k}')?.scrollIntoView({behavior:'smooth',block:'start'})"><div class="k">${lbl}</div><div class="v">${g?g.total:0}</div><div class="d">${g?g.itens.length+' produto'+(g.itens.length!==1?'s':''):'—'}</div></div>`;};
+  const dd=k=>new Date(k+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  let h=`<div class="pd-sum">${card('atrasado','Atrasados',true)}${card(d.dias[0],'Hoje · '+dd(d.dias[0]))}${card(d.dias[1],'Amanhã · '+dd(d.dias[1]))}${card(d.dias[2],new Date(d.dias[2]+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+' · '+dd(d.dias[2]))}</div>`;
+  if(!d.grupos.length) h+='<div class="pd-day" style="padding:30px;text-align:center;color:var(--t3)">Nenhum pedido pendente de despacho 🎉</div>';
+  let idx=0;
+  d.grupos.forEach(g=>{
+    const late=g.chave==='atrasado', futuro=g.chave!==d.dias[0]&&!late;
+    h+=`<div class="pd-day ${late?'late':''}" id="pd-${g.chave}"><div class="pd-dh"><b>${prodRotulo(g.chave,d)}</b><span class="pd-pill ${late?'r':''}">${g.total} un</span>${futuro?'<span class="pd-note">Pode aumentar com novas vendas</span>':''}</div>`;
+    g.itens.forEach(it=>{
+      const id='pdx'+(idx++);
+      const vars=it.variacoes.filter(v=>v.nome!=='—'||it.variacoes.length>1).map(v=>`<span class="pd-var">${v.nome==='—'?'sem variação':v.nome}<i>×${v.qtd}</i></span>`).join('');
+      const contas=Object.entries(it.contas).map(([c,q])=>`<span class="pd-c">${c} ${q}</span>`).join('');
+      const peds=it.pedidos.map(p=>`<div class="pd-o"><span class="id">${p.canal==='ml'?'ML':'SH'} ${p.pedido}</span><b>${p.variacao||'—'}</b><span>×${p.qtd}</span><span>${p.conta}</span><span class="lim">${p.limite?'até '+new Date(p.limite).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'sem prazo'}</span></div>`).join('');
+      h+=`<div class="pd-row" onclick="document.getElementById('${id}').classList.toggle('open')"><div class="pd-q">${it.total}</div><div style="min-width:0"><div class="pd-nm">${it.produto}${it.vinculado?'':'<span class="warn">sem vínculo</span>'}</div>${vars?`<div class="pd-vars">${vars}</div>`:''}</div><div class="pd-ch">${contas}</div></div><div class="pd-exp" id="${id}">${peds}</div>`;
+    });
+    h+='</div>';
+  });
+  const foot=[];
+  if(d.full_ocultos)foot.push(`Fora da lista: ${d.full_ocultos} un no Full (sai do armazém do marketplace).`);
+  if(d.sem_vinculo?.length)foot.push(`⚠ ${d.sem_vinculo.length} anúncio${d.sem_vinculo.length!==1?'s':''} sem produto de custo vinculado — aparecem com o título do anúncio. Vincule no anúncio pra entrar com o nome curto.`);
+  if(d.diag?.length)foot.push('Avisos: '+d.diag.map(x=>`${x.conta}: ${x.erro}${x.msg?' ('+x.msg+')':''}`).join(' · '));
+  h+=`<div class="pd-foot">${foot.join('<br>')}</div>`;
+  box.innerHTML=h;
+}
+function textoProducao(){
+  const d=_prodData; if(!d)return'';
+  const hoje=new Date(d.dias[0]+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');
+  let t=`*PRODUÇÃO — ${hoje}*\n`;
+  d.grupos.filter(g=>g.chave!=='depois'&&g.chave!=='sem_data').forEach(g=>{
+    const late=g.chave==='atrasado', futuro=!late&&g.chave!==d.dias[0];
+    const titulo=late?'⚠️ *ATRASADOS':g.chave===d.dias[0]?'📦 *HOJE':g.chave===d.dias[1]?'🗓 *AMANHÃ':'🗓 *'+new Date(g.chave+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','').toUpperCase();
+    t+=`\n${titulo} (${g.total})*${futuro?' _pode mudar_':''}\n`;
+    g.itens.forEach(it=>{
+      const vs=it.variacoes.filter(v=>v.nome!=='—');
+      if(vs.length<=1) t+=`• ${it.total}x ${it.produto}${vs[0]?' — '+vs[0].nome:''}\n`;
+      else t+=`• ${it.total}x ${it.produto}\n   ↳ ${it.variacoes.map(v=>`${v.qtd} ${v.nome==='—'?'sem variação':v.nome}`).join(' · ')}\n`;
+    });
+  });
+  return t.trim();
+}
+function whatsProducao(){
+  if(!_prodData){alert('Carregue a lista primeiro.');return;}
+  const t=textoProducao();
+  navigator.clipboard?.writeText(t).catch(()=>{});
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+}
+function imprimirProducao(){ if(!_prodData)return; window.print(); }
+
 // ── Códigos de autorização do dia (ML) — capturados pela extensão ──
 async function renderCodigos(){
   const box=document.getElementById('dash-codigos'); if(!box||!SB||!USER) return;
