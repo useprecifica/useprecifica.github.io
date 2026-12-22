@@ -3262,7 +3262,7 @@ function desenharProducao(){
       const vars=it.variacoes.filter(v=>v.nome!=='—'||it.variacoes.length>1).map(v=>`<span class="pd-var">${v.nome==='—'?'sem variação':v.nome}<i>×${v.qtd}</i></span>`).join('');
       const contas=Object.entries(it.contas).map(([c,q])=>`<span class="pd-c">${c} ${q}</span>`).join('');
       const peds=it.pedidos.map(p=>`<div class="pd-o"><span class="id">${p.canal==='ml'?'ML':'SH'} ${p.pedido}</span><b>${p.variacao||'—'}</b><span>×${p.qtd}</span><span>${p.conta}</span><span class="lim">${p.limite?'até '+new Date(p.limite).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'sem prazo'}</span></div>`).join('');
-      h+=`<div class="pd-row" onclick="document.getElementById('${id}').classList.toggle('open')"><div class="pd-q">${it.total}</div><div style="min-width:0"><div class="pd-nm">${it.produto}${it.vinculado?'':'<span class="warn">sem vínculo</span>'}</div>${vars?`<div class="pd-vars">${vars}</div>`:''}</div><div class="pd-ch">${contas}</div></div><div class="pd-exp" id="${id}">${peds}</div>`;
+      h+=`<div class="pd-row" onclick="document.getElementById('${id}').classList.toggle('open')"><div class="pd-q">${it.total}</div><div style="min-width:0"><div class="pd-nm">${it.produto}${it.vinculado?'':`<span class="warn">sem vínculo</span><button class="btn btn-sm" style="margin-left:8px;padding:3px 10px;font-size:11.5px" onclick="event.stopPropagation();abrirVinculo(${JSON.stringify(it.pedidos.map(p=>({canal:p.canal,cod:p.cod,titulo:p.titulo}))).replace(/"/g,'&quot;')})">Vincular</button>`}</div>${vars?`<div class="pd-vars">${vars}</div>`:''}</div><div class="pd-ch">${contas}</div></div><div class="pd-exp" id="${id}">${peds}</div>`;
     });
     h+='</div>';
   });
@@ -3273,6 +3273,54 @@ function desenharProducao(){
   h+=`<div class="pd-foot">${foot.join('<br>')}</div>`;
   box.innerHTML=h;
 }
+// ── Vincular anúncio → produto de custo direto da Produção ──
+let _vincAlvos=[];
+function abrirVinculo(alvos){
+  const uniq={}; alvos.forEach(a=>uniq[a.canal+'|'+a.cod]=a); _vincAlvos=Object.values(uniq);
+  let m=document.getElementById('vinc-modal');
+  if(!m){
+    m=document.createElement('div'); m.id='vinc-modal';
+    m.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.onclick=e=>{if(e.target===m)m.style.display='none';};
+    document.body.appendChild(m);
+  }
+  m.style.display='flex';
+  m.innerHTML=`<div style="background:var(--sur);border:1px solid var(--bd);border-radius:16px;padding:20px;width:100%;max-width:460px;max-height:80vh;display:flex;flex-direction:column;gap:10px">
+    <div style="font-weight:800;font-size:16px">Vincular ao produto de custo</div>
+    <div style="font-size:12px;color:var(--t3);line-height:1.5">${_vincAlvos.map(a=>`${a.canal==='ml'?'ML':'Shopee'} · ${a.cod}<br><span style="color:var(--t2)">${a.titulo||''}</span>`).join('<br>')}</div>
+    <input class="tbl-inp" id="vinc-busca" placeholder="Buscar produto (ex.: Ripada)" style="padding:10px 12px" oninput="filtrarVinculo()">
+    <div id="vinc-lista" style="overflow:auto;border:1px solid var(--bd);border-radius:10px;min-height:120px"></div>
+    <button class="btn btn-sm" onclick="document.getElementById('vinc-modal').style.display='none'">Cancelar</button>
+  </div>`;
+  filtrarVinculo();
+  setTimeout(()=>document.getElementById('vinc-busca')?.focus(),50);
+}
+function filtrarVinculo(){
+  const q=(document.getElementById('vinc-busca')?.value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const lst=PRODUTOS.filter(p=>!q||p.nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q)).slice(0,60);
+  document.getElementById('vinc-lista').innerHTML=lst.length?lst.map(p=>`<div onclick="salvarVinculo('${p.id}')" style="padding:10px 12px;border-bottom:1px solid var(--bd);cursor:pointer;display:flex;justify-content:space-between" onmouseover="this.style.background='var(--sur2)'" onmouseout="this.style.background=''"><b style="font-size:13px">${p.nome}</b><span style="color:var(--t3);font-size:12px">${fmt(p.custo||0)}</span></div>`).join(''):'<div style="padding:14px;color:var(--t3);font-size:12.5px">Nenhum produto. Cadastre em Custos primeiro.</div>';
+}
+async function salvarVinculo(produtoId){
+  const prod=PRODUTOS.find(p=>p.id===produtoId); if(!prod)return;
+  try{
+    for(const a of _vincAlvos){
+      // 1) Se o anúncio já existe no Precifica (canal do mesmo tipo e mesmo código), grava o vínculo nele
+      const chIds=CHANNELS.filter(c=>c.type===a.canal).map(c=>c.id);
+      const ls=LISTINGS.filter(l=>chIds.includes(l.channel_id)&&String(l.cod).trim().toUpperCase()===String(a.cod).trim().toUpperCase());
+      for(const l of ls){
+        const upd={produto_id:produtoId,custo:prod.custo||0,updated_at:new Date().toISOString()};
+        const{error}=await SB.from('listings').update(upd).eq('id',l.id); if(error)throw error;
+        Object.assign(l,upd);
+      }
+      // 2) Guarda também pelo código — vale pra Produção e pra quando o anúncio for importado
+      const{error:e2}=await SB.from('producao_vinculos').upsert({user_id:USER.id,canal:a.canal,cod:String(a.cod),produto_id:produtoId,titulo:a.titulo||null},{onConflict:'user_id,canal,cod'});
+      if(e2)throw e2;
+    }
+    document.getElementById('vinc-modal').style.display='none';
+    renderProducao(true);
+  }catch(e){ alert('Erro ao vincular: '+(e.message||e)+(String(e.message||'').includes('producao_vinculos')?'\n\nRode o SQL producao_vinculos.sql no Supabase.':'')); }
+}
+
 function textoProducao(){
   const d=_prodData; if(!d)return'';
   const hoje=new Date(d.dias[0]+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');
