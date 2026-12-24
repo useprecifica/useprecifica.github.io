@@ -917,6 +917,7 @@ select.tbl-inp{cursor:pointer}
                 <input type="file" accept=".xlsx,.xls" style="display:none" onchange="importSheinXlsx(event)">
               </label>
               <button class="btn btn-sm" id="btn-import-site" style="display:none" onclick="importarSite()" title="Puxa os produtos publicados da Nuvemshop">↓ Importar do site</button>
+              <button class="btn btn-sm" id="btn-export-site" style="display:none" onclick="exportarSiteXlsx()" title="Baixa os anúncios do canal com preços, taxas, tráfego e margem">↓ Exportar planilha</button>
               <button class="btn btn-sm" id="ch-expand-all" onclick="toggleAllChGrp()" style="display:none"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg><span>Expandir tudo</span></button>
               <button class="btn btn-p btn-sm" onclick="openListing()">+ Anúncio</button>
             </div>
@@ -3483,6 +3484,8 @@ async function renderChannel(){
   if(btnImp)btnImp.style.display=ch.type==='shein'?'':'none';
   const btnSite=document.getElementById('btn-import-site');
   if(btnSite)btnSite.style.display=ch.type==='site'?'':'none';
+  const btnExp=document.getElementById('btn-export-site');
+  if(btnExp)btnExp.style.display=ch.type==='site'?'':'none';
 
   // Busca TODOS os anúncios do canal — os trancados vêm com os campos
   // financeiros nulos (mascarados no banco, não só escondidos no front).
@@ -5035,6 +5038,62 @@ async function importarSite(){
   }finally{
     if(btn){btn.disabled=false;btn.textContent=txtOrig||'↓ Importar do site';}
   }
+}
+
+// ── Exportar canal Site em .xlsx (mesmos números do card) ──
+function exportarSiteXlsx(){
+  const ch=CHANNELS.find(c=>c.id===_activeCh);
+  if(!ch||ch.type!=='site')return;
+  if(typeof XLSX==='undefined'){alert('Biblioteca de planilha ainda carregando. Tente de novo em alguns segundos.');return;}
+  const ls=LISTINGS.filter(l=>l.channel_id===ch.id);
+  if(!ls.length){alert('Nenhum anúncio neste canal.');return;}
+  const r2=v=>Math.round((Number(v)||0)*100)/100;
+  const pct=v=>Math.round((Number(v)||0)*10)/1000; // 22.7 → 0.227 (formato %)
+  const rows=ls.map(l=>{
+    const r=calcListing(l,'site'), S=r._site||{}, A=S.alt||{};
+    const prod=PRODUTOS.find(p=>p.id===l.produto_id);
+    const modo=S.modo==='pix'?'Pix':'Cartão';
+    return {
+      'Código':String(l.cod||''),
+      'Produto':l.nome||'',
+      'Produto de custo':prod?.nome||'',
+      'Status':l.status||'',
+      'Preço (R$)':r2(l.preco),
+      'Preço c/ desconto (R$)':r2(l.preco_d),
+      'Preço de venda (R$)':r2(S.base),
+      'Margem calculada no':modo,
+      [`Taxa ${modo==='Pix'?'Pix':'cartão '+(S.parc||4)+'x'} (%)`]:Math.round((r.comPct||0)*100)/10000,
+      [`Taxa ${modo==='Pix'?'Pix':'cartão'} (R$)`]:r2(r.comissao),
+      'Desconto Pix (R$)':r2(r.desconto),
+      'Frete grátis bancado (R$)':r2(r.frete),
+      'Valor recebido (R$)':r2(r.valorPlataforma),
+      [`Imposto (${r.impPct}%) (R$)`]:r2(r.imposto),
+      'Tráfego pago (%)':pct(S.trafPct),
+      'Tráfego pago (R$)':r2(S.trafego),
+      'Líquido total (R$)':r2(r.liquido),
+      'Custo do produto (R$)':r2(r.custo),
+      'Lucro (R$)':r2(r.lucro),
+      'Margem (%)':pct(r.margem),
+      [modo==='Pix'?'Lucro no cartão (R$)':'Lucro no Pix (R$)']:r2(A.lucro),
+      [modo==='Pix'?'Margem no cartão (%)':'Margem no Pix (%)']:pct(A.margem),
+    };
+  }).sort((a,b)=>b['Lucro (R$)']-a['Lucro (R$)']);
+  const ws=XLSX.utils.json_to_sheet(rows);
+  // formatos: R$ e %
+  const hdr=Object.keys(rows[0]);
+  const range=XLSX.utils.decode_range(ws['!ref']);
+  for(let C=0;C<=range.e.c;C++){
+    const h=hdr[C]; const isPct=/\(%\)$/.test(h); const isR=/\(R\$\)$/.test(h);
+    if(!isPct&&!isR)continue;
+    for(let R=1;R<=range.e.r;R++){const c=ws[XLSX.utils.encode_cell({r:R,c:C})];if(c&&c.t==='n')c.z=isPct?'0.00%':'"R$" #,##0.00';}
+  }
+  ws['!cols']=hdr.map(h=>({wch:h==='Produto'?48:h==='Produto de custo'?28:Math.max(12,h.length+2)}));
+  ws['!autofilter']={ref:ws['!ref']};
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,(ch.name||'Site').slice(0,31));
+  const d=new Date(); const dt=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const nome=(ch.name||'Site').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-');
+  XLSX.writeFile(wb,`Precifica-${nome}-${dt}.xlsx`);
 }
 
 async function importCustoCSV(event){
